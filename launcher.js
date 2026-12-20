@@ -66,3 +66,34 @@ export function step(s, key) {
   if (s.screen === "search") return search(s, key);
   return home(s, key);
 }
+export function greeting(hour) {
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+export function weatherText(code, isDay) {
+  const c = Number(code);
+  if (c === 0) return { text: "Clear", icon: isDay ? "sun" : "moon" };
+  if (c === 1 || c === 2) return { text: "Partly cloudy", icon: "cloud" };
+  if (c === 45 || c === 48) return { text: "Fog", icon: "fog" };
+  if (c >= 51 && c <= 57) return { text: "Drizzle", icon: "rain" };
+  if (c >= 61 && c <= 67) return { text: "Rain", icon: "rain" };
+  if (c >= 80 && c <= 82) return { text: "Showers", icon: "rain" };
+  if (c >= 95 && c <= 99) return { text: "Thunderstorm", icon: "storm" };
+  return { text: "Cloudy", icon: "cloud" };
+}
+
+export const pickPhoto = (date, count) =>
+  count > 0 ? Math.floor(date.getTime() / (15 * 60000)) % count : -1;
+
+export function formatClock(d) {
+  return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+  "August", "September", "October", "November", "December"];
+export const formatDate = (d) => `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+
+export const weatherFresh = (atMs, nowMs) => nowMs - atMs < 3 * 3600000;

@@ -5,57 +5,116 @@
 <meta name="viewport" content="width=1920, height=1080">
 <title>Home</title>
 <style>
-  :root { --bg: #0b0c0f; --fg: #f2f2f0; --dim: #8b8d93; --tile: #17191e; --focus: #ffffff; }
+  :root { --fg: #fff; --dim: rgba(255,255,255,.85); --glass: rgba(255,255,255,.14);
+    --edge: rgba(255,255,255,.22); --focus: rgba(255,255,255,.94); --ink: #111; }
+  body:not(.glass) { --glass: rgba(30,34,42,.6); }
   * { box-sizing: border-box; margin: 0; }
-  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg);
-    color: var(--fg); font: 400 32px/1.3 -apple-system, "Segoe UI", Roboto, sans-serif; }
-  #clock { position: absolute; z-index: 10; top: 64px; right: 96px; font-size: 44px; color: var(--dim); }
-  #dock { position: absolute; left: 0; right: 0; bottom: 200px; display: flex; gap: 64px; justify-content: center; }
-  .tile { width: 360px; height: 220px; border-radius: 28px; background: var(--tile); display: flex;
-    align-items: center; justify-content: center; font-size: 40px; font-weight: 600;
-    transition: transform .18s ease, box-shadow .18s ease; }
-  .tile.focus { transform: scale(1.08); box-shadow: 0 0 0 6px var(--focus); }
-  .overlay { position: absolute; inset: 0; background: var(--bg); display: none; padding: 160px 200px 140px; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0b0c0f; color: var(--fg);
+    font: 400 32px/1.3 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  svg { width: 100%; height: 100%; display: block; }
+
+  #fallback { position: absolute; inset: 0; background: linear-gradient(135deg, #1c2a3a, #0b0c0f); }
+  .bg { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 1.5s ease; }
+  .bg.on { opacity: 1; }
+  #shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%,
+    rgba(0,0,0,0) 35%, rgba(0,0,0,0) 50%, rgba(0,0,0,.7) 100%); }
+
+  #top { position: absolute; top: 80px; left: 112px; right: 112px; display: flex;
+    justify-content: space-between; align-items: flex-start; }
+  #greet { font-size: 36px; font-weight: 500; color: var(--dim); }
+  #time { font-size: 150px; font-weight: 200; letter-spacing: -4px; line-height: 1; }
+  #date { font-size: 34px; color: var(--dim); margin-top: 12px; }
+  #wx { display: flex; gap: 20px; align-items: center; text-align: right; visibility: hidden; }
+  #wx.on { visibility: visible; }
+  #wxicon { width: 76px; height: 76px; }
+  #wxtemp { font-size: 72px; font-weight: 300; line-height: 1; }
+  #wxline { font-size: 28px; color: var(--dim); margin-top: 6px; }
+
+  #dock { position: absolute; left: 112px; bottom: 110px; display: flex; gap: 40px; }
+  .tile { width: 340px; height: 200px; border-radius: 30px; background: var(--glass); border: 1px solid var(--edge);
+    display: flex; flex-direction: column; justify-content: space-between; padding: 30px 34px;
+    transition: transform .2s ease, background .2s ease, box-shadow .2s ease, color .2s ease; }
+  .tile .ic { width: 64px; height: 64px; }
+  .tile b { font-size: 38px; font-weight: 600; }
+  .tile.focus { background: var(--focus); color: var(--ink); transform: translateY(-8px) scale(1.08);
+    box-shadow: 0 30px 60px rgba(0,0,0,.45); }
+  .glass .tile, .glass .overlay { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+  #credit { position: absolute; right: 112px; bottom: 56px; font-size: 20px; opacity: .6; }
+
+  #mini { position: absolute; z-index: 10; top: 64px; right: 96px; font-size: 44px; color: var(--dim); display: none; }
+  body.sub #mini { display: block; }
+  .overlay { position: absolute; inset: 0; display: none; padding: 130px 200px; background: rgba(0,0,0,.72); }
   .overlay.show { display: block; }
-  .overlay h1 { font-size: 64px; margin-bottom: 48px; }
-  .overlay p { color: var(--dim); margin-bottom: 24px; max-width: 1300px; }
-  .overlay b { color: var(--fg); }
-  #query { font-size: 56px; min-height: 84px; border-bottom: 3px solid var(--dim); margin-bottom: 48px; max-width: 1400px; }
+  .panel { background: var(--glass); border: 1px solid var(--edge); border-radius: 36px; padding: 56px 80px; max-width: 1520px; }
+  .overlay h1 { font-size: 64px; margin-bottom: 40px; }
+  .overlay p { color: var(--dim); margin-bottom: 24px; }
+  .overlay p b { color: var(--fg); }
+  #query { font-size: 56px; min-height: 84px; border-bottom: 3px solid rgba(255,255,255,.5); margin-bottom: 40px; }
   .krow { display: flex; gap: 16px; margin-bottom: 16px; }
-  .key { min-width: 96px; height: 88px; padding: 0 24px; border-radius: 16px; background: var(--tile);
-    display: flex; align-items: center; justify-content: center; }
-  .key.focus { background: var(--focus); color: var(--bg); }
-  .hint { position: absolute; bottom: 64px; left: 200px; color: var(--dim); font-size: 26px; }
+  .key { min-width: 96px; height: 88px; padding: 0 24px; border-radius: 16px; background: rgba(255,255,255,.1);
+    border: 1px solid var(--edge); display: flex; align-items: center; justify-content: center; }
+  .key.focus { background: var(--focus); color: var(--ink); }
+  .hint { margin-top: 36px; color: var(--dim); font-size: 26px; }
 </style>
 </head>
 <body>
-<div id="clock"></div>
+<div id="fallback"></div>
+<div class="bg"></div><div class="bg"></div>
+<div id="shade"></div>
+<div id="top">
+  <div><div id="greet"></div><div id="time"></div><div id="date"></div></div>
+  <div id="wx"><div id="wxicon"></div><div><div id="wxtemp"></div><div id="wxline"></div></div></div>
+</div>
 <div id="dock"></div>
-<section id="airplay" class="overlay">
+<div id="credit"></div>
+<div id="mini"></div>
+<section id="airplay" class="overlay"><div class="panel">
   <h1>AirPlay</h1>
   <p>This TV is always ready for AirPlay as <b>Living Room TV</b>.</p>
   <p><b>Mac:</b> Control Centre → Screen Mirroring → Living Room TV.</p>
   <p><b>iPhone:</b> Control Centre → Screen Mirroring → Living Room TV, or tap the AirPlay button in a video.</p>
   <div class="hint">Press Back to return</div>
-</section>
-<section id="search" class="overlay">
+</div></section>
+<section id="search" class="overlay"><div class="panel">
   <h1>Browser</h1>
   <div id="query"></div>
   <div id="keyboard"></div>
   <div class="hint">Arrows to move · OK to type · Back to return</div>
-</section>
+</div></section>
 <script type="module">
-import { TILES, KEYS, keyName, initialState, step } from "./launcher.js";
+import { TILES, KEYS, keyName, initialState, step, greeting, weatherText, pickPhoto,
+  formatClock, formatDate, weatherFresh } from "./launcher.js";
+import { PHOTOS } from "./photos.js";
 
-// Set after the browser spike (Task 9). null = no working hand-off: use the search screen.
+// Browser spike (2026-12-20): no hand-off to VIDAA's full browser, so use the search screen.
 const BROWSER_HANDOFF = null;
+// Frosted-glass blur. Set to false if the tiles feel slow on the TV.
+const GLASS_BLUR = true;
+const WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=3.1073&longitude=101.6067" +
+  "&current=temperature_2m,weather_code,is_day&timezone=Asia%2FKuala_Lumpur";
+const PLACE = "Petaling Jaya";
+
+const ICONS = {
+  youtube: '<svg viewBox="0 0 48 48"><rect x="2" y="9" width="44" height="30" rx="9" fill="#FF0000"/><path d="M19.5 16.5v15l13-7.5z" fill="#fff"/></svg>',
+  airplay: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"><path d="M14 34H9a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3h30a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3h-5"/><path d="M24 28l9 12H15z" fill="currentColor"/></svg>',
+  browser: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c6 6 6 28 0 34M24 7c-6 6-6 28 0 34"/></svg>',
+  sun: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="9" fill="currentColor"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M9.9 9.9l3.5 3.5M34.6 34.6l3.5 3.5M9.9 38.1l3.5-3.5M34.6 13.4l3.5-3.5"/></svg>',
+  moon: '<svg viewBox="0 0 48 48" fill="currentColor"><path d="M30 6a18 18 0 1 0 12 30A15 15 0 0 1 30 6z"/></svg>',
+  cloud: '<svg viewBox="0 0 48 48" fill="currentColor"><path d="M15 36a9 9 0 0 1-1-18 12 12 0 0 1 23 3 7.5 7.5 0 0 1-1 15z"/></svg>',
+  rain: '<svg viewBox="0 0 48 48"><path fill="currentColor" d="M15 30a9 9 0 0 1-1-18 12 12 0 0 1 23 3 7.5 7.5 0 0 1-1 15z"/><path d="M17 35l-2 6M25 35l-2 6M33 35l-2 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  storm: '<svg viewBox="0 0 48 48"><path fill="currentColor" d="M15 30a9 9 0 0 1-1-18 12 12 0 0 1 23 3 7.5 7.5 0 0 1-1 15z"/><path fill="currentColor" d="M26 31l-6 9h5l-2 7 8-10h-5l3-6z"/></svg>',
+  fog: '<svg viewBox="0 0 48 48" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M8 18h32M5 26h38M10 34h28"/></svg>',
+};
 
 let state = initialState();
 const $ = (id) => document.getElementById(id);
+document.body.classList.toggle("glass", GLASS_BLUR);
 
 function render() {
   $("dock").innerHTML = TILES.map((t, i) =>
-    `<div class="tile${state.screen === "home" && i === state.focus ? " focus" : ""}">${t.label}</div>`).join("");
+    `<div class="tile${state.screen === "home" && i === state.focus ? " focus" : ""}">` +
+    `<div class="ic">${ICONS[t.id]}</div><b>${t.label}</b></div>`).join("");
+  document.body.classList.toggle("sub", state.screen !== "home");
   $("airplay").classList.toggle("show", state.screen === "airplay");
   $("search").classList.toggle("show", state.screen === "search");
   $("query").textContent = state.query;
@@ -74,23 +133,80 @@ function perform(action) {
   }
 }
 
+function press(key) {
+  const r = step(state, key);
+  state = r.state;
+  render();
+  perform(r.action);
+}
+
 document.addEventListener("keydown", (e) => {
   const key = keyName(e.keyCode);
   if (!key) return;
   // Back on the home screen is left to the TV so it can leave the launcher.
   if (key === "back" && state.screen === "home") return;
   e.preventDefault();
-  const r = step(state, key);
-  state = r.state;
-  render();
-  perform(r.action);
+  press(key);
 });
 
-function tick() {
-  $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+// Background photo: one per 15-minute slot, crossfading between two layers.
+let layer = 1, shown = -1;
+function showPhoto() {
+  const i = pickPhoto(new Date(), PHOTOS.length);
+  if (i < 0 || i === shown) return;
+  const p = PHOTOS[i], url = "photos/" + p.file, img = new Image();
+  img.onload = () => {
+    const bgs = document.querySelectorAll(".bg");
+    layer = 1 - layer;
+    bgs[layer].style.backgroundImage = `url("${url}")`;
+    bgs[layer].classList.add("on");
+    bgs[1 - layer].classList.remove("on");
+    $("credit").textContent = `Photo: ${p.photographer} / Pexels`;
+    shown = i;
+  };
+  img.src = url;
 }
+
+// Weather: every 30 minutes; keeps the last good reading for up to 3 hours.
+let wx = null;
+async function loadWeather() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const r = await fetch(WEATHER_URL, { signal: ctl.signal });
+    if (!r.ok) throw new Error(r.status);
+    const c = (await r.json()).current;
+    wx = { temp: Math.round(c.temperature_2m), ...weatherText(c.weather_code, c.is_day), at: Date.now() };
+  } catch (e) { /* keep the last reading */ }
+  clearTimeout(timer);
+  drawWeather();
+}
+function drawWeather() {
+  const ok = !!wx && weatherFresh(wx.at, Date.now());
+  $("wx").classList.toggle("on", ok);
+  if (!ok) return;
+  $("wxicon").innerHTML = ICONS[wx.icon];
+  $("wxtemp").textContent = wx.temp + "°";
+  $("wxline").textContent = `${wx.text} · ${PLACE}`;
+}
+
+function tick() {
+  const now = new Date();
+  $("greet").textContent = greeting(now.getHours());
+  $("time").textContent = formatClock(now);
+  $("date").textContent = formatDate(now);
+  $("mini").textContent = formatClock(now);
+  drawWeather();
+}
+
 tick(); setInterval(tick, 10000);
 render();
+showPhoto(); setInterval(showPhoto, 60000);
+loadWeather(); setInterval(loadWeather, 30 * 60000);
+
+// Screenshot hook: ?keys=right,ok replays remote keys after load.
+const replay = new URLSearchParams(location.search).get("keys");
+if (replay) replay.split(",").forEach(press);
 </script>
 </body>
 </html>
