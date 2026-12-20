@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Home</title>
+<style>
+  :root { --bg: #0b0c0f; --fg: #f2f2f0; --dim: #8b8d93; --tile: #17191e; --focus: #ffffff; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg);
+    color: var(--fg); font: 400 32px/1.3 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #clock { position: absolute; z-index: 10; top: 64px; right: 96px; font-size: 44px; color: var(--dim); }
+  #dock { position: absolute; left: 0; right: 0; bottom: 200px; display: flex; gap: 64px; justify-content: center; }
+  .tile { width: 360px; height: 220px; border-radius: 28px; background: var(--tile); display: flex;
+    align-items: center; justify-content: center; font-size: 40px; font-weight: 600;
+    transition: transform .18s ease, box-shadow .18s ease; }
+  .tile.focus { transform: scale(1.08); box-shadow: 0 0 0 6px var(--focus); }
+  .overlay { position: absolute; inset: 0; background: var(--bg); display: none; padding: 160px 200px 140px; }
+  .overlay.show { display: block; }
+  .overlay h1 { font-size: 64px; margin-bottom: 48px; }
+  .overlay p { color: var(--dim); margin-bottom: 24px; max-width: 1300px; }
+  .overlay b { color: var(--fg); }
+  #query { font-size: 56px; min-height: 84px; border-bottom: 3px solid var(--dim); margin-bottom: 48px; max-width: 1400px; }
+  .krow { display: flex; gap: 16px; margin-bottom: 16px; }
+  .key { min-width: 96px; height: 88px; padding: 0 24px; border-radius: 16px; background: var(--tile);
+    display: flex; align-items: center; justify-content: center; }
+  .key.focus { background: var(--focus); color: var(--bg); }
+  .hint { position: absolute; bottom: 64px; left: 200px; color: var(--dim); font-size: 26px; }
+</style>
+</head>
+<body>
+<div id="clock"></div>
+<div id="dock"></div>
+<section id="airplay" class="overlay">
+  <h1>AirPlay</h1>
+  <p>This TV is always ready for AirPlay as <b>Living Room TV</b>.</p>
+  <p><b>Mac:</b> Control Centre → Screen Mirroring → Living Room TV.</p>
+  <p><b>iPhone:</b> Control Centre → Screen Mirroring → Living Room TV, or tap the AirPlay button in a video.</p>
+  <div class="hint">Press Back to return</div>
+</section>
+<section id="search" class="overlay">
+  <h1>Browser</h1>
+  <div id="query"></div>
+  <div id="keyboard"></div>
+  <div class="hint">Arrows to move · OK to type · Back to return</div>
+</section>
+<script type="module">
+import { TILES, KEYS, keyName, initialState, step } from "./launcher.js";
+
+// Set after the browser spike (Task 9). null = no working hand-off: use the search screen.
+const BROWSER_HANDOFF = null;
+
+let state = initialState();
+const $ = (id) => document.getElementById(id);
+
+function render() {
+  $("dock").innerHTML = TILES.map((t, i) =>
+    `<div class="tile${state.screen === "home" && i === state.focus ? " focus" : ""}">${t.label}</div>`).join("");
+  $("airplay").classList.toggle("show", state.screen === "airplay");
+  $("search").classList.toggle("show", state.screen === "search");
+  $("query").textContent = state.query;
+  $("keyboard").innerHTML = KEYS.map((row, r) => `<div class="krow">${row.map((k, c) =>
+    `<div class="key${r === state.row && c === state.col ? " focus" : ""}">${k === "space" ? "Space" :
+      k === "del" ? "Delete" : k === "clear" ? "Clear" : k === "search" ? "Search" : k}</div>`).join("")}</div>`).join("");
+}
+
+function perform(action) {
+  if (!action) return;
+  if (action.type === "navigate") { location.href = action.url; return; }
+  if (action.type === "openBrowser") {
+    if (BROWSER_HANDOFF) { BROWSER_HANDOFF("https://www.google.com/"); return; }
+    state = { ...state, screen: "search", row: 0, col: 0, query: "" };
+    render();
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  const key = keyName(e.keyCode);
+  if (!key) return;
+  // Back on the home screen is left to the TV so it can leave the launcher.
+  if (key === "back" && state.screen === "home") return;
+  e.preventDefault();
+  const r = step(state, key);
+  state = r.state;
+  render();
+  perform(r.action);
+});
+
+function tick() {
+  $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+tick(); setInterval(tick, 10000);
+render();
+</script>
+</body>
+</html>
