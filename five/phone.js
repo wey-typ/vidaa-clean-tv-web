@@ -295,7 +295,7 @@ function renderHostBox(pub) {
   } else if (pub.over) {
     html = `<div class="box"><button class="primary" data-h="again">Play again</button><button data-h="lobby">Back to the lobby</button></div>`;
   } else {
-    html = `<button data-h="end">End this game</button>`;
+    html = `<button class="end" data-h="end">End this game</button>`;
   }
   if (box.innerHTML !== html) box.innerHTML = html;
 }
