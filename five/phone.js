@@ -62,6 +62,7 @@ function stop(text) {
 }
 
 $("joinbtn").addEventListener("click", () => {
+  unlock(); play("click");
   const code = $("code").value.trim().toUpperCase();
   const name = $("name").value.trim();
   if (!/^[A-HJ-NP-Z]{4}$/.test(code)) { $("joinerr").textContent = "The code is 4 letters, shown on the TV."; return; }
@@ -122,31 +123,36 @@ function render() {
       `${avatar(pub.over.winner, TEAM[pub.over.winner].name)}<h1>${pub.over.winner === myTeam ? "Your side lit the lanterns!" : TEAM[pub.over.winner].name + " lit the lanterns"}</h1><p class="dim">The TV can start another game.</p>`;
   } else $("over").innerHTML = "";
 
-  const aiming = mine && me.aiming;
-  $("pad").classList.toggle("on", !!aiming && !pub.over);
-  $("handwrap").style.display = aiming || pub.over ? "none" : "";
-  if (aiming) {
-    $("padcard").innerHTML = `<div class="card">${cardFace(pub.aim.card)}</div><div><b>${cardWords(pub.aim.card)}</b><div class="dim">${aimHelp(pub.aim.card)}</div></div>`;
-    $("hint").textContent = "";
-    return;
-  }
+  // Hand and controller share one screen. The controller only works while a card is being placed.
+  const aiming = !!(mine && me.aiming && pub.aim);
+  $("pad").classList.toggle("on", !pub.over);
+  $("pad").classList.toggle("live", aiming);
+  for (const b of document.querySelectorAll("#pad button")) b.disabled = !aiming;
+  $("handwrap").style.display = pub.over ? "none" : "";
 
   const canSwap = mine && !pub.swapped;
+  const sel = aiming ? pub.aim.card : null;
+  let selDone = false;
   $("hand").innerHTML = me.hand.map((c, i) => {
     const dead = me.dead[i];
-    const note = dead ? (canSwap ? "Tap to swap" : "No squares") : "";
-    return `<div class="card${dead ? " dead" : ""}${mine ? "" : " idle"}" data-i="${i}">${cardFace(c)}<div class="note">${note}</div></div>`;
+    const isSel = !selDone && c === sel && (selDone = true);
+    const note = dead ? (canSwap ? "Swap" : "Dead") : "";
+    return `<div class="card${dead ? " dead" : ""}${mine ? "" : " idle"}${isSel ? " sel" : ""}" data-i="${i}">${cardFace(c)}<div class="note">${note}</div></div>`;
   }).join("");
   $("passbox").classList.toggle("on", mine && me.plays === 0 && !pub.over);
-  if (!pub.over) $("hint").textContent = mine ? (me.plays === 0 ? "None of your cards can be played." : "Tap a card. Its squares light up on the TV.") :
-    "Your cards. Plan your next move while you wait.";
-  else $("hint").textContent = "";
+  let hint = "";
+  if (!pub.over) {
+    if (aiming) hint = aimHelp(sel) + " Use the pad, then Place.";
+    else if (mine) hint = me.plays === 0 ? "None of your cards can be played." : "Tap a card to play it. Its squares light up on the TV.";
+    else hint = "Your cards. Plan your next move while you wait.";
+  }
+  $("hint").textContent = hint;
 }
 
 function aimHelp(card) {
   if (isWild(card)) return "Wild: any empty square.";
   if (isSnuff(card)) return "Snuff: pick a chip to remove.";
-  return "One of its two squares on the board.";
+  return cardWords(card) + ": one of its two squares.";
 }
 
 function renderLobby() {
@@ -177,7 +183,7 @@ $("hand").addEventListener("click", (e) => {
   const el = e.target.closest(".card");
   if (!el || !st || !st.me || !st.me.myTurn) return;
   const i = Number(el.dataset.i), card = st.me.hand[i];
-  if (st.me.dead[i]) { if (!st.pub.swapped) send({ t: "dead", card, n: st.pub.n }); return; }
+  if (st.me.dead[i]) { if (!st.pub.swapped) { play("swap"); send({ t: "dead", card, n: st.pub.n }); } else play("nope"); return; }
   play("pick");
   send({ t: "pick", card, n: st.pub.n });
 });
@@ -185,10 +191,10 @@ for (const b of document.querySelectorAll(".dpad [data-d]")) {
   b.addEventListener("pointerdown", (e) => { e.preventDefault(); send({ t: "dir", d: b.dataset.d }); play("tick"); if (navigator.vibrate) navigator.vibrate(8); });
 }
 $("placebtn").addEventListener("click", () => { if (!st) return; play("place", st.me.team); send({ t: "place", n: st.pub.n }); });
-$("backbtn").addEventListener("click", () => send({ t: "back" }));
-$("passbtn").addEventListener("click", () => st && send({ t: "pass", n: st.pub.n }));
-$("quitbtn").addEventListener("click", () => { send({ t: "quit" }); if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
-$("sitbtn").addEventListener("click", () => send({ t: "sit", name: store.get("name") }));
+$("backbtn").addEventListener("click", () => { play("back"); send({ t: "back" }); });
+$("passbtn").addEventListener("click", () => { if (!st) return; play("click"); send({ t: "pass", n: st.pub.n }); });
+$("quitbtn").addEventListener("click", () => { play("back"); send({ t: "quit" }); if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
+$("sitbtn").addEventListener("click", () => { play("click"); send({ t: "sit", name: store.get("name") }); });
 
 // Keep the screen on during a game (where the browser allows it).
 async function keepAwake() {

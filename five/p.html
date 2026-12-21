@@ -62,32 +62,28 @@
   #hint { margin: 16px 4px 12px; color: var(--dim); font-size: 15px; min-height: 20px; }
 
   /* ---- hand: real playing cards ---- */
-  #hand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .card { position: relative; aspect-ratio: 5 / 7; border-radius: 14px; background: var(--paper); box-shadow: 0 5px 0 rgba(0,0,0,.28); transition: transform .12s; }
+  #hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .card { position: relative; aspect-ratio: 5 / 7; border-radius: 12px; background: var(--paper); box-shadow: 0 4px 0 rgba(0,0,0,.28); transition: transform .15s; }
   .card .cf { position: absolute; inset: 0; color: var(--sc); }
-  .card .corner { position: absolute; left: 8px; top: 7px; display: flex; flex-direction: column; align-items: center; }
-  .card .corner b { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
-  .card .corner .ic { width: 16px; height: 16px; margin-top: 2px; }
-  .card .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 10px; }
+  .card .corner { position: absolute; left: 6px; top: 5px; display: flex; flex-direction: column; align-items: center; }
+  .card .corner b { font-size: 19px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+  .card .corner .ic { width: 12px; height: 12px; margin-top: 2px; }
+  .card .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 8px; }
   .card .mid .ic { width: 46%; height: auto; aspect-ratio: 1; }
-  .card .jack .mid .ic { width: 36%; }
-  .card .mid i { font-style: normal; font-weight: 800; font-size: 17px; margin-top: 2px; }
-  .card .note { position: absolute; bottom: 7px; left: 4px; right: 4px; text-align: center; font-size: 12px; font-weight: 700; color: #5A5E78; }
+  .card .jack .mid .ic { width: 34%; }
+  .card .mid i { font-style: normal; font-weight: 800; font-size: 13px; margin-top: 1px; }
+  .card .note { position: absolute; bottom: 5px; left: 2px; right: 2px; text-align: center; font-size: 11px; font-weight: 800; color: #B3261E; }
   .card.dead { background: #E9E4D8; }
   .card.dead .mid { opacity: .35; }
-  .card.dead .note { color: #B3261E; }
   .card.idle { opacity: .78; }
-  .card:active { transform: translateY(-6px); }
+  .card.sel { transform: translateY(-8px); box-shadow: 0 0 0 4px var(--gold), 0 4px 0 4px rgba(0,0,0,.28); }
   #passbox { display: none; } #passbox.on { display: block; }
 
-  /* ---- controller ---- */
-  #pad { display: none; margin-top: 14px; } #pad.on { display: block; }
-  #padcard { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 22px; background: var(--table); }
-  #padcard .card { width: 70px; flex: none; box-shadow: none; }
-  #padcard .card .corner b { font-size: 18px; } #padcard .card .corner .ic { width: 12px; height: 12px; }
-  #padcard b { font-size: 19px; }
-  .ctrl { margin-top: 16px; padding: 24px 14px 20px; border-radius: 34px; background: var(--table); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .dpad { --s: min(64px, 15.5vw); display: grid; grid-template-columns: repeat(3, var(--s)); grid-template-rows: repeat(3, var(--s)); }
+  /* ---- controller, always under the hand; it wakes up while a card is being placed ---- */
+  #pad { display: none; margin-top: 16px; } #pad.on { display: block; }
+  .ctrl { padding: 18px 14px; border-radius: 30px; background: var(--table); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #pad:not(.live) .ctrl { opacity: .45; }
+  .dpad { --s: min(60px, 15vw); display: grid; grid-template-columns: repeat(3, var(--s)); grid-template-rows: repeat(3, var(--s)); }
   .dpad button { padding: 0; border-radius: 0; background: var(--raise2); display: flex; align-items: center; justify-content: center; color: var(--dim); }
   .dpad button svg { width: 42%; height: 42%; fill: currentColor; }
   .dpad button:active { transform: none; background: var(--gold); color: var(--goldink); }
@@ -97,13 +93,14 @@
   .dpad .right { grid-area: 2 / 3; border-radius: 0 14px 14px 0; }
   .dpad .hub { grid-area: 2 / 2; background: var(--raise2); display: flex; align-items: center; justify-content: center; }
   .dpad .hub::after { content: ""; width: 40%; height: 40%; border-radius: 50%; background: var(--raise); }
-  .ab { position: relative; width: 124px; height: 176px; flex: none; }
+  .ab { position: relative; width: 120px; height: 168px; flex: none; }
   .ab button { position: absolute; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; }
-  .ab .a { right: 0; top: 0; width: 96px; height: 96px; background: var(--gold); color: var(--goldink); font-size: 20px; font-weight: 800; box-shadow: 0 6px 0 #B8860B; }
+  .ab .a { right: 0; top: 0; width: 92px; height: 92px; background: var(--gold); color: var(--goldink); font-size: 19px; font-weight: 800; box-shadow: 0 6px 0 #B8860B; }
   .ab .a:active { transform: translateY(4px); box-shadow: 0 2px 0 #B8860B; }
-  .ab .b { left: 0; bottom: 0; width: 68px; height: 68px; background: var(--raise2); color: var(--ink); font-size: 15px; box-shadow: 0 5px 0 #161B45; }
+  .ab .b { left: 0; bottom: 0; width: 64px; height: 64px; background: var(--raise2); color: var(--ink); font-size: 14px; box-shadow: 0 5px 0 #161B45; }
   .ab .b:active { transform: translateY(3px); box-shadow: 0 2px 0 #161B45; }
-  .padhint { text-align: center; color: var(--dim); font-size: 14px; margin-top: 12px; }
+  #pad button:disabled { pointer-events: none; }
+  #game #hint { margin: 12px 4px 12px; min-height: 40px; }
 
   #over { text-align: center; padding: 40px 10px; }
   #over .av { width: 84px; height: 84px; font-size: 40px; margin: 0 auto 14px; }
@@ -141,7 +138,6 @@
     <div id="passbox"><button id="passbtn" class="wide">Pass this turn</button></div>
   </div>
   <div id="pad">
-    <div id="padcard"></div>
     <div class="ctrl">
       <div class="dpad">
         <button class="up" data-d="up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M12 5l9 13H3z"/></svg></button>
@@ -155,7 +151,6 @@
         <button class="b" id="backbtn">Back</button>
       </div>
     </div>
-    <div class="padhint">Move the gold light on the TV, then press Place.</div>
   </div>
   <div id="over"></div>
 </section>

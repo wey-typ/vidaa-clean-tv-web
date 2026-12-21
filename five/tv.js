@@ -5,7 +5,7 @@ import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
 import { connect, randomCode } from "./net.js";
 import { qrSvg } from "./qr.js";
 import { TEAM, SUIT_COLOR, cardWords, cardFace, chip, avatar, icon, esc, isWild, isSnuff } from "./look.js";
-import { play, unlock, setSound } from "./sound.js";
+import { play, unlock, setSound, setMusic } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const PHONE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
@@ -89,6 +89,7 @@ let seatsSeen = 0, overTimer = null;
 function render() {
   const s = host.snapshot();
   setSound(s.settings.sound !== "off");
+  if (!demo) setMusic(s.settings.music !== "off");
   if (s.screen === "lobby" && s.seats.length > seatsSeen) sfx("join");
   seatsSeen = s.seats.length;
   if (s.screen === "lobby" && cells) { cells = null; turnShown = null; }
@@ -364,13 +365,14 @@ const SETTING_LABELS = {
   secs: (v) => v + " seconds",
   standIn: (v) => (v ? "After " + v + " seconds" : "Never"),
   sound: (v) => (v === "on" ? "On" : "Off"),
+  music: (v) => (v === "on" ? "On" : "Off"),
 };
 
 function openSettings() {
   const row = (k, label) => ({ label, value: () => SETTING_LABELS[k](host.snapshot().settings[k]),
     change: (d) => { const ch = SETTING_CHOICES[k], cur = ch.indexOf(host.snapshot().settings[k]); host.setSetting(k, ch[(cur + d + ch.length) % ch.length]); } });
   menu = { kind: "settings", title: "Game settings", items: [
-    row("need", "Lines to win"), row("timer", "Turn timer"), row("secs", "Timer length"), row("standIn", "Offer computer for away players"), row("sound", "Sound"),
+    row("need", "Lines to win"), row("timer", "Turn timer"), row("secs", "Timer length"), row("standIn", "Offer computer for away players"), row("sound", "Sound effects"), row("music", "Music"),
     { label: "Done", act: () => (menu = null) },
   ], i: 0, hint: "◀ ▶ to change · Back when done" };
 }
@@ -409,6 +411,7 @@ function openLeaveMenu() {
 // ---------- remote ----------
 function press(key) {
   const s = host.snapshot();
+  sfx(key === "ok" ? "select" : key === "back" ? "back" : "move");
   if (menu && menu.kind === "peek") { menu = null; render(); return; }
   if (menu) {
     const it = menu.items[menu.i];

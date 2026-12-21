@@ -7,9 +7,9 @@ import { nearest, step } from "./cursor.js";
 export const TEAM_NAMES = ["Amber", "Jade", "Violet"];
 export const LEVELS = ["easy", "normal", "hard"];
 export const MAX_SEATS = 12;
-export const DEFAULT_SETTINGS = { need: "auto", timer: "off", secs: 60, standIn: 20, sound: "on" };
+export const DEFAULT_SETTINGS = { need: "auto", timer: "off", secs: 60, standIn: 20, sound: "on", music: "on" };
 export const SETTING_CHOICES = {
-  need: ["auto", 1, 2, 3], timer: ["off", "soft", "hard"], secs: [30, 60, 90], standIn: [10, 20, 45, 0], sound: ["on", "off"],
+  need: ["auto", 1, 2, 3], timer: ["off", "soft", "hard"], secs: [30, 60, 90], standIn: [10, 20, 45, 0], sound: ["on", "off"], music: ["on", "off"],
 };
 const CPU_NAMES = ["Lumen", "Wisp", "Ember", "Moth", "Flint", "Nova", "Pip", "Juno", "Orbit", "Sol", "Kit", "Rook"];
 
