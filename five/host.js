@@ -7,9 +7,9 @@ import { nearest, step } from "./cursor.js";
 export const TEAM_NAMES = ["Amber", "Jade", "Violet"];
 export const LEVELS = ["easy", "normal", "hard"];
 export const MAX_SEATS = 12;
-export const DEFAULT_SETTINGS = { need: "auto", timer: "off", secs: 60, standIn: 20 };
+export const DEFAULT_SETTINGS = { need: "auto", timer: "off", secs: 60, standIn: 20, sound: "on" };
 export const SETTING_CHOICES = {
-  need: ["auto", 1, 2, 3], timer: ["off", "soft", "hard"], secs: [30, 60, 90], standIn: [10, 20, 45, 0],
+  need: ["auto", 1, 2, 3], timer: ["off", "soft", "hard"], secs: [30, 60, 90], standIn: [10, 20, 45, 0], sound: ["on", "off"],
 };
 const CPU_NAMES = ["Lumen", "Wisp", "Ember", "Moth", "Flint", "Nova", "Pip", "Juno", "Orbit", "Sol", "Kit", "Rook"];
 
@@ -202,7 +202,7 @@ export function createHost(opts) {
     } else if (d.t === "dir" && aim && !aim.cpu) {
       aim.cell = step(aim.targets, aim.cell, d.d);
       cursorHome = aim.cell;
-      broadcast(); onChange();
+      onChange(); // only the TV shows the cursor: no need to message every phone on each arrow press
     } else if (d.t === "back" && aim && !aim.cpu) {
       aim = null; changed();
     } else if (d.t === "place" && aim && !aim.cpu) {

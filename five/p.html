@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0f1130">
+<meta name="theme-color" content="#101433">
 <title>Five Alight</title>
 <style>
-  :root { --ink: #f4f1ff; --dim: rgba(244,241,255,.66); --edge: rgba(170,170,255,.18); --card: #f7f3ff; --gold: #ffcf6b; }
+  :root { --ink: #FFFFFF; --dim: #C9CCEB; --edge: #2E3570; --card: #FBF6E9; --gold: #FFD24A; --night: #101433; --night2: #1A1F4A; --night3: #262C66; }
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { min-height: 100%; color: var(--ink); background: radial-gradient(120% 80% at 50% 0%, #22265a 0%, #0f1130 60%, #090a1d 100%) fixed;
+  html, body { min-height: 100%; color: var(--ink); background: var(--night);
     font: 400 17px/1.35 -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; -webkit-user-select: none; user-select: none; }
   body { padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
   .ic { width: 1em; height: 1em; fill: currentColor; display: block; }
@@ -19,51 +19,51 @@
   p.dim, .dim { color: var(--dim); }
   label { display: block; color: var(--dim); font-size: 15px; margin: 18px 0 6px; }
   input { width: 100%; font: inherit; font-size: 22px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--edge);
-    background: rgba(255,255,255,.08); color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; }
+    background: var(--night2); color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; }
   input:focus { border-color: var(--gold); }
   #code { text-transform: uppercase; letter-spacing: 10px; font-weight: 700; font-size: 30px; text-align: center; }
   button { font: inherit; font-weight: 650; font-size: 19px; border: 0; border-radius: 16px; padding: 16px 18px; color: var(--ink);
-    background: rgba(255,255,255,.1); border: 1px solid var(--edge); touch-action: manipulation; }
+    background: var(--night3); border: 1px solid var(--edge); touch-action: manipulation; }
   button.primary { background: var(--gold); color: #241a03; border-color: var(--gold); }
   button:active { transform: scale(.97); }
   button:disabled { opacity: .4; }
   .wide { width: 100%; margin-top: 22px; }
   .err { color: #ffb3a3; margin-top: 14px; min-height: 22px; }
   #bar { position: sticky; top: 0; z-index: 5; display: none; text-align: center; padding: 8px; margin: -6px -6px 10px; border-radius: 12px;
-    background: rgba(255,181,71,.18); color: #ffd9a0; font-size: 15px; }
+    background: var(--gold); color: #241a03; font-weight: 600; font-size: 15px; }
   #bar.on { display: block; }
 
   .chip { display: inline-block; width: 22px; height: 22px; flex: none; vertical-align: middle;
-    background: radial-gradient(circle at 40% 35%, #fff 0%, var(--tc) 35%, var(--tc) 65%, rgba(0,0,0,.35) 100%); }
+    background: var(--tc); }
   .chip.round { border-radius: 50%; }
   .chip.diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
   .chip.hex { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
 
   .list { margin-top: 14px; display: grid; gap: 8px; }
-  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.06); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--night2); font-weight: 600; }
   .row.me { outline: 2px solid var(--gold); }
   .row .tag { margin-left: auto; color: var(--dim); font-size: 14px; }
 
   /* game */
-  #status { padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.07); border: 1px solid var(--edge); display: flex; align-items: center; gap: 12px; }
+  #status { padding: 14px 16px; border-radius: 18px; background: var(--night2); border: 2px solid var(--night3); display: flex; align-items: center; gap: 12px; }
   #status .big { font-size: 22px; font-weight: 700; }
   #status .small { font-size: 14px; color: var(--dim); }
-  #status.mine { background: rgba(255,207,107,.16); border-color: var(--gold); box-shadow: 0 0 24px rgba(255,207,107,.25); }
+  #status.mine { background: var(--night3); border-color: var(--gold); }
   #status .chip { width: 30px; height: 30px; }
   #lamps { margin-left: auto; text-align: right; font-size: 13px; color: var(--dim); }
   #lamps .l { display: flex; gap: 3px; justify-content: flex-end; margin-top: 3px; }
-  #lamps .ic { width: 18px; height: 18px; opacity: .25; } #lamps .ic.lit { opacity: 1; }
+  #lamps .ic { width: 18px; height: 18px; color: var(--night3); } #lamps .ic.lit { color: var(--gold); }
   #hint { margin: 14px 2px 10px; color: var(--dim); font-size: 15px; min-height: 20px; }
   #hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
   .card { position: relative; aspect-ratio: 5 / 7; border-radius: 14px; background: var(--card); color: #222; display: flex; align-items: center; justify-content: center;
     box-shadow: 0 6px 16px rgba(0,0,0,.35); border: 3px solid transparent; }
-  .card .cf { color: var(--sc); filter: brightness(.62) saturate(1.5); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .card .cf b { font-size: 32px; line-height: 1; } .card .cf .ic { width: 30px; height: 30px; }
+  .card .cf { color: var(--sc); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .card .cf b { font-size: 34px; font-weight: 800; line-height: 1; } .card .cf .ic { width: 30px; height: 30px; }
   .card .jack b { font-size: 17px; } .card .jack .ic.big { width: 34px; height: 34px; } .card .jack .ic.tiny { width: 14px; height: 14px; }
-  .card .note { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 11px; color: #555; }
-  .card.dead { opacity: .55; border-color: #ff8a7a; }
-  .card.dead .note { color: #c0392b; font-weight: 700; }
-  .card.idle { filter: saturate(.7); }
+  .card .note { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 600; color: #4A4F70; }
+  .card.dead { opacity: .6; border-color: #D0263E; }
+  .card.dead .note { color: #D0263E; font-weight: 800; }
+  .card.idle { opacity: .8; }
   .card.sel { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold), 0 8px 22px rgba(255,207,107,.4); }
   #passbox { display: none; } #passbox.on { display: block; }
 
@@ -72,7 +72,7 @@
   #padcard { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
   #padcard .card { width: 74px; flex: none; }
   .dpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 10px; width: min(330px, 86vw); aspect-ratio: 1; margin: 6px auto 16px; }
-  .dpad button { font-size: 34px; padding: 0; border-radius: 22px; background: rgba(255,255,255,.12); }
+  .dpad button { font-size: 34px; padding: 0; border-radius: 22px; background: var(--night3); }
   .dpad .place { background: var(--gold); color: #241a03; font-size: 20px; border-radius: 50%; }
   .dpad .x { visibility: hidden; }
   #over { text-align: center; padding: 34px 10px; }

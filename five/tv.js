@@ -4,7 +4,8 @@ import { CORNERS } from "./rules.js";
 import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
 import { connect, randomCode } from "./net.js";
 import { qrSvg } from "./qr.js";
-import { TEAM, cardFace, cardWords, chip, icon, esc } from "./look.js";
+import { TEAM, SUIT_COLOR, cardWords, chip, icon, esc, isWild, isSnuff } from "./look.js";
+import { play, unlock, setSound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const PHONE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
@@ -84,14 +85,24 @@ function seatOrder(s) {
 }
 
 // ---------- rendering ----------
+let seatsSeen = 0, overTimer = null;
 function render() {
   const s = host.snapshot();
+  setSound(s.settings.sound !== "off");
+  if (s.screen === "lobby" && s.seats.length > seatsSeen) sfx("join");
+  seatsSeen = s.seats.length;
+  if (s.screen === "lobby" && cells) { cells = null; turnShown = null; }
+  if (s.game && shown.n !== null && s.game.n < shown.n) { cells = null; turnShown = null; } // a new game
   $("lobby").classList.toggle("on", s.screen === "lobby");
   $("game").classList.toggle("on", s.screen !== "lobby");
   if (s.screen === "lobby") renderLobby(s); else renderGame(s);
   if (!menu && s.awayPrompt && s.screen === "game") openAwayMenu(s);
   if (menu && menu.kind === "away" && !s.awayPrompt) menu = null;
-  if (!menu && s.screen === "over" && s.game && s.game.over) openOverMenu(s);
+  // Let the last line draw and the fanfare play before the win menu covers the board.
+  if (s.screen === "over" && s.game && s.game.over) {
+    if (!menu && overTimer === "shown") openOverMenu(s); // e.g. back from "Look at the board"
+    else if (!menu && !overTimer) overTimer = setTimeout(() => { overTimer = "shown"; if (!menu && host.snapshot().screen === "over") { openOverMenu(host.snapshot()); render(); } }, demo ? 0 : 2600);
+  } else if (overTimer) { if (overTimer !== "shown") clearTimeout(overTimer); overTimer = null; }
   renderMenu();
 }
 
@@ -114,7 +125,7 @@ function renderLobby(s) {
   } else {
     for (let t = 0; t < s.sides; t++) {
       const rows = order.filter((x) => x.team === t);
-      html += `<div class="team"><h3>${chip(t)}${TEAM[t].name}</h3>${rows.map(seatRow).join("") || '<div class="empty-team">Empty</div>'}</div>`;
+      html += `<div class="team" style="--tc:${TEAM[t].color}"><h3>${chip(t)}${TEAM[t].name}</h3>${rows.map(seatRow).join("") || '<div class="empty-team">Empty</div>'}</div>`;
     }
     const stray = order.filter((x) => x.team >= s.sides);
     if (stray.length) html += `<div class="team"><h3>No team</h3>${stray.map(seatRow).join("")}</div>`;
@@ -127,70 +138,161 @@ function renderLobby(s) {
   $("msg").textContent = s.message || (s.seats.length >= 2 ? s.problem || "" : "");
 }
 
-const center = (cell) => [(cell % 10) * 97 + 47, Math.floor(cell / 10) * 97 + 47];
+// ---------- the board: built once, then only changed squares are touched ----------
+const STEP = 97;
+const center = (cell) => [(cell % 10) * STEP + 45.5, Math.floor(cell / 10) * STEP + 45.5];
+const SUIT_INK = SUIT_COLOR;
+const RANKS = { T: "10" };
+let cells = null, cursorEl = null;
+let shown = { chips: null, locked: null, legal: new Set(), lines: 0, aimCell: null, aiming: false, n: null, turnSeat: null, overSeen: false };
 
+// The face of a card as rank + suit (or Wild / Snuff), coloured by suit ink.
+function face(card) {
+  if (isWild(card) || isSnuff(card)) return `${icon(isWild(card) ? "wild" : "snuff")}<b style="font-size:.55em">${isWild(card) ? "Wild" : "Snuff"}</b>`;
+  return `<b>${RANKS[card[0]] || card[0]}</b>${icon(card[1])}`;
+}
+const cardBox = (card, cls) => `<div class="${cls}${isJack(card) ? " jack" : ""}" style="--sc:${SUIT_INK[card[1]]}">${face(card)}</div>`;
+const isJack = (c) => c[0] === "J";
+
+function buildBoard() {
+  const b = $("board");
+  let html = "";
+  for (let i = 0; i < 100; i++) {
+    const pos = `left:${(i % 10) * STEP}px;top:${Math.floor(i / 10) * STEP}px`;
+    if (CORNERS.includes(i)) html += `<div class="sq free" style="${pos}">${icon("lantern")}</div>`;
+    else html += `<div class="sq" style="${pos};--sc:${SUIT_INK[BOARD[i][1]]}">${face(BOARD[i])}<i class="bd"></i></div>`;
+  }
+  html += `<div id="cursor"></div>`;
+  b.innerHTML = html;
+  cells = Array.from(b.querySelectorAll(".sq"));
+  cursorEl = $("cursor");
+  shown = { chips: Array(100).fill(-1), locked: new Set(), legal: new Set(), lines: 0, aimCell: null, aiming: false, n: null, turnSeat: null, overSeen: false };
+  $("threads").innerHTML = "";
+}
+
+function flash(i, cls, ms) {
+  const el = cells[i];
+  el.classList.remove("fresh", "gone");
+  void el.offsetWidth; // restart the animation
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), ms);
+}
+
+function setSquare(i, team) {
+  const el = cells[i];
+  el.classList.remove("t0", "t1", "t2");
+  if (team >= 0) el.classList.add("t" + team);
+}
+
+function updateBoard(s) {
+  const g = s.game;
+  if (!cells) buildBoard();
+  const fresh = shown.n !== null && g.n !== shown.n;
+  // Chips: only squares whose owner changed.
+  for (let i = 0; i < 100; i++) {
+    if (CORNERS.includes(i) || g.chips[i] === shown.chips[i]) continue;
+    const was = shown.chips[i];
+    setSquare(i, g.chips[i]);
+    if (fresh || shown.n === g.n) {
+      if (g.chips[i] >= 0) { flash(i, "fresh", 600); sfx("place", g.chips[i]); }
+      else if (was >= 0) { flash(i, "gone", 750); sfx("snuff"); }
+    }
+    shown.chips[i] = g.chips[i];
+  }
+  // Finished lines: gold edge on their squares and a thread drawn across.
+  const locked = new Set();
+  for (const l of g.lines) for (const c of l.cells) locked.add(c);
+  for (const c of locked) if (!shown.locked.has(c)) cells[c].classList.add("locked");
+  for (const c of shown.locked) if (!locked.has(c)) cells[c].classList.remove("locked");
+  shown.locked = locked;
+  if (g.lines.length !== shown.lines) {
+    const animate = g.lines.length > shown.lines && shown.n !== null;
+    $("threads").innerHTML = g.lines.map((l, k) => {
+      const [x1, y1] = center(l.cells[0]), [x2, y2] = center(l.cells[4]);
+      const cls = animate && k >= shown.lines ? ' class="draw"' : "";
+      return `<line${cls} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#FFD24A" stroke-width="10" stroke-linecap="round"/>`;
+    }).join("");
+    if (animate && !g.over) setTimeout(() => sfx("line"), 250);
+    shown.lines = g.lines.length;
+  }
+  if (g.last && g.last.kind === "swap" && fresh === false && shown.swapN !== g.n && g.swapped) { shown.swapN = g.n; sfx("swap"); }
+  // Legal squares and the cursor (only while a person is aiming).
+  const aiming = !!(s.aim && !s.aim.cpu);
+  const legal = new Set(aiming ? s.aim.targets : []);
+  if (aiming !== shown.aiming) { $("board").classList.toggle("aiming", aiming); shown.aiming = aiming; if (aiming) sfx("pick"); }
+  for (const c of legal) if (!shown.legal.has(c)) cells[c].classList.add("legal");
+  for (const c of shown.legal) if (!legal.has(c)) cells[c].classList.remove("legal");
+  shown.legal = legal;
+  const cur = s.aim ? s.aim.cell : null;
+  if (cur !== shown.aimCell) {
+    if (cur === null) cursorEl.classList.remove("on");
+    else {
+      const appear = shown.aimCell === null;
+      if (appear) cursorEl.style.transition = "none";
+      cursorEl.style.transform = `translate(${(cur % 10) * STEP}px, ${Math.floor(cur / 10) * STEP}px)`;
+      cursorEl.classList.add("on");
+      if (appear) { void cursorEl.offsetWidth; cursorEl.style.transition = ""; } else sfx("tick");
+    }
+    shown.aimCell = cur;
+  }
+  shown.n = g.n;
+}
+
+// ---------- the side panel ----------
+let turnShown = null;
 function renderGame(s) {
   const g = s.game;
   if (!g) return;
-  const legal = new Set(s.aim ? s.aim.targets : []);
-  const locked = new Set();
-  for (const l of g.lines) for (const c of l.cells) locked.add(c);
-  const lastCell = g.last && g.last.cell !== undefined ? g.last.cell : -1;
-  let html = "";
-  for (let i = 0; i < 100; i++) {
-    if (CORNERS.includes(i)) { html += `<div class="sq free">${icon("lantern")}</div>`; continue; }
-    const t = g.chips[i];
-    const cls = ["sq"];
-    if (t >= 0) cls.push("has");
-    if (locked.has(i)) cls.push("locked");
-    if (s.aim && !s.aim.cpu && legal.has(i)) cls.push("legal");
-    if (s.aim && s.aim.cell === i) cls.push("cur");
-    if (i === lastCell && !s.aim) cls.push("last");
-    html += `<div class="${cls.join(" ")}">${cardFace(BOARD[i])}${t >= 0 ? chip(t) : ""}</div>`;
-  }
-  $("board").innerHTML = html;
-  $("threads").innerHTML = g.lines.map((l) => {
-    const [x1, y1] = center(l.cells[0]), [x2, y2] = center(l.cells[4]);
-    const c = TEAM[l.team].color;
-    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="26" stroke-linecap="round" opacity=".25"/>` +
-      `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/>`;
-  }).join("");
-
+  updateBoard(s);
   $("wm2").innerHTML = icon("lantern") + "Five Alight";
   $("roomcode").innerHTML = demo ? "Demo" : `Rejoin with code <b>${code}</b>`;
 
   const turnSeat = g.seats[g.turn];
+  const turnId = g.over ? "over" : g.n + ":" + g.turn;
+  let html, tc;
   if (g.over) {
-    $("turn").innerHTML = g.over.draw ? `<div><div class="who">A draw</div><div class="what">No one could move.</div></div>`
-      : `<div class="turnchip">${chip(g.over.winner)}</div><div><div class="who">${TEAM[g.over.winner].name} wins</div><div class="what">${winnersText(g)}</div></div>`;
+    tc = g.over.draw ? "var(--gold)" : TEAM[g.over.winner].color;
+    html = g.over.draw ? `<div><div class="who">A draw</div><div class="what">No one could move.</div></div>`
+      : `<div><div class="who">${TEAM[g.over.winner].name} wins</div><div class="what">${winnersText(g)}</div></div>`;
   } else {
-    const away = s.awaySeat;
+    tc = TEAM[turnSeat.team].color;
     let what;
     if (s.aim) what = (s.aim.cpu ? "Playing " : "Placing ") + cardWords(s.aim.card).replace(/^(Wild|Snuff)$/, "a $1");
-    else if (turnSeat.kind === "cpu" || s.standIn.includes(turnSeat.id)) what = "Thinking…";
-    else if (away) what = "Away · waiting for their phone";
+    else if (turnSeat.kind === "cpu" || s.standIn.includes(turnSeat.id)) what = "Thinking";
+    else if (s.awaySeat) what = "Away, waiting for their phone";
     else what = "Choosing a card";
-    $("turn").innerHTML = `<div class="turnchip">${chip(turnSeat.team)}</div><div><div class="who">${esc(turnSeat.name)}</div><div class="what">${what}</div></div>` +
-      (s.aim ? `<div class="bigcard">${cardFace(s.aim.card)}</div>` : "") + `<div id="clock"></div>`;
+    html = `<div><div class="who">${esc(turnSeat.name)}</div><div class="what">${what}</div></div>` +
+      (s.aim ? cardBox(s.aim.card, "card") : "") + `<div id="clock"></div>`;
+  }
+  const t = $("turn");
+  t.style.setProperty("--tc", tc);
+  t.innerHTML = html;
+  if (turnId !== turnShown) {
+    t.classList.remove("slide"); void t.offsetWidth; t.classList.add("slide");
+    if (turnShown !== null && !g.over && turnSeat.kind === "phone" && !s.standIn.includes(turnSeat.id)) sfx("turn");
+    if (g.over && turnShown !== null) sfx(g.over.draw ? "swap" : "win");
+    turnShown = turnId;
   }
   updateClock();
 
   let sc = "";
-  for (let t = 0; t < g.teams; t++) {
-    const have = g.lines.filter((l) => l.team === t).length;
-    const lamps = Array.from({ length: g.need }, (_, k) => icon("lantern", k < have ? "lit" : "")).join("");
-    sc += `<div class="score" style="color:${TEAM[t].color}">${chip(t)}<span class="nm" style="color:var(--ink)">${TEAM[t].name}</span><span class="lamps">${lamps}</span></div>`;
+  for (let k = 0; k < g.teams; k++) {
+    const have = g.lines.filter((l) => l.team === k).length;
+    const lamps = Array.from({ length: g.need }, (_, j) => icon("lantern", j < have ? "lit" : "")).join("");
+    sc += `<div class="score">${chip(k)}<span class="nm">${TEAM[k].name}</span><span class="lamps">${lamps}</span></div>`;
   }
   $("scores").innerHTML = sc;
 
   $("players").innerHTML = g.seats.map((p, i) => {
     const away = p.kind === "phone" && !s.online.includes(p.id);
-    const badge = p.kind === "cpu" ? `<span class="badge">${p.level}</span>` : s.standIn.includes(p.id) ? `<span class="badge">computer playing</span>` : away ? `<span class="badge away">away</span>` : "";
+    const badge = p.kind === "cpu" ? `<span class="badge">${cap(p.level)}</span>` : s.standIn.includes(p.id) ? `<span class="badge">Computer playing</span>` : away ? `<span class="badge away">Away</span>` : "";
     return `<div class="pl${i === g.turn && !g.over ? " now" : ""}">${chip(p.team)}<span class="nm">${esc(p.name)}</span>${badge}` +
-      `<span class="cnt">${g.hands[i].length} cards</span><div class="mini${g.tops[i] ? "" : " none"}">${g.tops[i] ? cardFace(g.tops[i]) : ""}</div></div>`;
+      `<span class="cnt">${g.hands[i].length} cards</span>${g.tops[i] ? cardBox(g.tops[i], "mini") : '<div class="mini none"></div>'}</div>`;
   }).join("");
-  $("footer").innerHTML = `<span>Draw pile ${g.deck.length}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win · Back for menu</span>`;
+  $("footer").innerHTML = `<span>Draw pile: ${g.deck.length}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win. Back for the menu.</span>`;
 }
+
+function sfx(name, team) { if (!demo) play(name, team); }
 
 function winnersText(g) {
   const names = g.seats.filter((p) => p.team === g.over.winner).map((p) => p.name);
@@ -214,7 +316,9 @@ function renderMenu() {
   if (!menu) { o.classList.remove("on"); o.innerHTML = ""; return; }
   o.classList.add("on");
   const items = menu.items.map((it, i) => `<div class="opt${i === menu.i ? " focus" : ""}"><span>${it.label}</span>${it.value !== undefined ? `<span class="val">${it.value()}</span>` : ""}</div>`).join("");
-  o.innerHTML = `<div class="panel ${menu.cls || ""}"><h1>${menu.title}</h1>${menu.text ? `<p>${menu.text}</p>` : ""}${items}<div class="hint">${menu.hint || "Up / Down to choose · OK to select · Back to close"}</div></div>`;
+  o.classList.toggle("peek", menu.kind === "peek");
+  if (menu.kind === "peek") { o.innerHTML = ""; return; }
+  o.innerHTML = `<div class="panel ${menu.cls || ""}" style="${menu.tc ? "--tc:" + menu.tc : ""}"><h1>${menu.title}</h1>${menu.text ? `<p>${menu.text}</p>` : ""}${items}<div class="hint">${menu.hint || "Up / Down to choose · OK to select · Back to close"}</div></div>`;
 }
 
 function openSeatMenu(seat) {
@@ -235,13 +339,14 @@ const SETTING_LABELS = {
   timer: (v) => ({ off: "Off", soft: "Soft (just a countdown)", hard: "Hard (computer plays at zero)" })[v],
   secs: (v) => v + " seconds",
   standIn: (v) => (v ? "After " + v + " seconds" : "Never"),
+  sound: (v) => (v === "on" ? "On" : "Off"),
 };
 
 function openSettings() {
   const row = (k, label) => ({ label, value: () => SETTING_LABELS[k](host.snapshot().settings[k]),
     change: (d) => { const ch = SETTING_CHOICES[k], cur = ch.indexOf(host.snapshot().settings[k]); host.setSetting(k, ch[(cur + d + ch.length) % ch.length]); } });
   menu = { kind: "settings", title: "Game settings", items: [
-    row("need", "Lines to win"), row("timer", "Turn timer"), row("secs", "Timer length"), row("standIn", "Offer computer for away players"),
+    row("need", "Lines to win"), row("timer", "Turn timer"), row("secs", "Timer length"), row("standIn", "Offer computer for away players"), row("sound", "Sound"),
     { label: "Done", act: () => (menu = null) },
   ], i: 0, hint: "◀ ▶ to change · Back when done" };
 }
@@ -257,7 +362,7 @@ function openAwayMenu(s) {
 
 function openOverMenu(s) {
   const g = s.game;
-  menu = { kind: "over", cls: "win",
+  menu = { kind: "over", cls: "win", tc: g.over.draw ? null : TEAM[g.over.winner].color,
     title: g.over.draw ? "It's a draw" : `${chip(g.over.winner)}${TEAM[g.over.winner].name} wins!`,
     text: g.over.draw ? "Nobody could make another move." : winnersText(g) + " lit " + g.lines.filter((l) => l.team === g.over.winner).length + " lines.",
     items: [
@@ -326,6 +431,7 @@ function lobbyKey(key, s) {
 
 document.addEventListener("keydown", (e) => {
   const key = KEYS[e.keyCode];
+  unlock(); // the first remote press allows sound
   if (!key) return;
   e.preventDefault();
   press(key);

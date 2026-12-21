@@ -1,8 +1,8 @@
 // Shared look for Five Alight: card faces, suit icons (SVG, so no font glyphs are needed), team colours and shapes.
 export const TEAM = [
-  { name: "Amber", color: "#ffb547", shape: "round" },
-  { name: "Jade", color: "#3fe0a8", shape: "diamond" },
-  { name: "Violet", color: "#c08cff", shape: "hex" },
+  { name: "Amber", color: "#F59F00", ink: "#2B1A00", shape: "round" },
+  { name: "Jade", color: "#0E9F6E", ink: "#FFFFFF", shape: "diamond" },
+  { name: "Violet", color: "#7B4DFF", ink: "#FFFFFF", shape: "hex" },
 ];
 
 const PATH = {
@@ -14,7 +14,8 @@ const PATH = {
   snuff: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 0 1 5.6 11.2L7.8 6.4A7 7 0 0 1 12 5zm-5.6 2.8l9.8 9.8A7 7 0 0 1 6.4 7.8z",
   lantern: "M9 2h6v2h1.5a1 1 0 0 1 1 1v1.2c1.9 1.3 3 3.6 3 6.3 0 3.2-1.6 5.9-4 7.2V21a1 1 0 0 1-1 1H8.5a1 1 0 0 1-1-1v-1.3c-2.4-1.3-4-4-4-7.2 0-2.7 1.1-5 3-6.3V5a1 1 0 0 1 1-1H9z",
 };
-export const SUIT_COLOR = { S: "#9fb8ff", H: "#ff8aa0", D: "#ffd36b", C: "#78e3c4" };
+// A four-colour deck: every suit reads clearly on paper from across the room.
+export const SUIT_COLOR = { S: "#1D2340", H: "#D0263E", D: "#1F5FD1", C: "#157A47" };
 
 export const icon = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATH[name]}"/></svg>`;
 

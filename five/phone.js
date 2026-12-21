@@ -1,6 +1,10 @@
 // Five Alight — phone page. A controller: shows your own hand, sends what you want to do; the TV decides everything.
 import { connect, randomId } from "./net.js";
 import { TEAM, cardFace, cardWords, chip, icon, esc, isWild, isSnuff } from "./look.js";
+import { play, unlock } from "./sound.js";
+
+// Any tap allows sound from then on.
+document.addEventListener("pointerdown", unlock, { capture: true });
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -68,7 +72,7 @@ $("code").addEventListener("input", () => { $("code").value = $("code").value.to
 
 // ---------- messages from the TV ----------
 function onTv(d) {
-  if (d.t === "oops") { flash(d.code === "no-squares" ? "That card has nowhere to go." : "That didn't work. Try again."); return; }
+  if (d.t === "oops") { play("nope"); flash(d.code === "no-squares" ? "That card has nowhere to go." : "That didn't work. Try again."); return; }
   if (d.t !== "state") return;
   st = d;
   // Back in the lobby without a seat (e.g. joined during a game): ask for one once.
@@ -91,6 +95,7 @@ function render() {
   if (mine && pub.n !== lastTurnKey) {
     lastTurnKey = pub.n;
     if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    play("turn");
   }
   keepAwake();
 
@@ -170,12 +175,13 @@ $("hand").addEventListener("click", (e) => {
   if (!el || !st || !st.me || !st.me.myTurn) return;
   const i = Number(el.dataset.i), card = st.me.hand[i];
   if (st.me.dead[i]) { if (!st.pub.swapped) send({ t: "dead", card, n: st.pub.n }); return; }
+  play("pick");
   send({ t: "pick", card, n: st.pub.n });
 });
 for (const b of document.querySelectorAll(".dpad [data-d]")) {
-  b.addEventListener("pointerdown", (e) => { e.preventDefault(); send({ t: "dir", d: b.dataset.d }); if (navigator.vibrate) navigator.vibrate(8); });
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); send({ t: "dir", d: b.dataset.d }); play("tick"); if (navigator.vibrate) navigator.vibrate(8); });
 }
-$("placebtn").addEventListener("click", () => st && send({ t: "place", n: st.pub.n }));
+$("placebtn").addEventListener("click", () => { if (!st) return; play("place", st.me.team); send({ t: "place", n: st.pub.n }); });
 $("backbtn").addEventListener("click", () => send({ t: "back" }));
 $("passbtn").addEventListener("click", () => st && send({ t: "pass", n: st.pub.n }));
 $("quitbtn").addEventListener("click", () => { send({ t: "quit" }); if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
