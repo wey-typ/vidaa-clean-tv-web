@@ -26,6 +26,7 @@ export function createHost(opts) {
   const cpuDelay = opts.cpuDelay ?? 1500;
   const aimShow = opts.aimShow ?? 900;
   const saved = opts.saved || {};
+  const screenless = !!opts.screenless;  // phones-only game: every phone shows the board itself
 
   let seats = saved.seats || [];          // lobby seats: {id, name, kind, level, team}
   let settings = { ...DEFAULT_SETTINGS, ...(saved.settings || {}) };
@@ -34,7 +35,7 @@ export function createHost(opts) {
   let screen = game ? (game.over ? "over" : "game") : "lobby";
   let standIn = new Set(saved.standIn || []);
   const kicked = new Set(saved.kicked || []);
-  let aim = null;                          // {card, cell, targets, cpu}
+  let aim = null;                          // {card, cell, targets, spots, cpu}
   let cursorHome = 44;
   const online = new Set();
   let message = null;
@@ -70,11 +71,11 @@ export function createHost(opts) {
       seats: seats.map((s) => ({ name: s.name, kind: s.kind, level: s.level || null, team: s.team, away: isAway(s), me: s.id === id })),
       sides: sides(), settings,
     };
-    const out = { t: "state", screen, lobby, teamNames: TEAM_NAMES, seated: seats.some((s) => s.id === id), kicked: kicked.has(id) };
+    const out = { t: "state", screen, lobby, teamNames: TEAM_NAMES, seated: seats.some((s) => s.id === id), kicked: kicked.has(id), screenless };
     if (game) {
       const pub = R.publicView(game);
       pub.seats.forEach((p, i) => { p.away = isAway(game.seats[i]); p.me = game.seats[i].id === id; p.stand = standIn.has(game.seats[i].id); });
-      pub.aim = aim ? { card: aim.card } : null;
+      pub.aim = aim ? { card: aim.card, cell: aim.cell, targets: aim.targets, spots: aim.spots, cpu: !!aim.cpu } : null;
       pub.deadline = deadline ? Math.max(0, deadline - now()) : null;
       pub.awayPrompt = awayPrompt;
       out.pub = pub;
@@ -143,7 +144,7 @@ export function createHost(opts) {
     const level = s.kind === "cpu" ? s.level || "normal" : oneTurn && settings.timer === "hard" ? "easy" : "normal";
     const move = chooseMove(game, seat, level, rng);
     if (move.type !== "play") { doMove(seat, move); return; }
-    aim = { card: move.card, cell: move.cell, targets: [move.cell], cpu: true };
+    aim = { card: move.card, cell: move.cell, targets: [move.cell], spots: spotsFor(move.card, [move.cell]), cpu: true };
     broadcast(); onChange();
     timers.cpu = schedule(() => { timers.cpu = null; if (game && game.n === n) doMove(seat, move); }, aimShow);
   }
@@ -161,6 +162,13 @@ export function createHost(opts) {
     turnKey = null; // same turn after a swap, but the next step still needs scheduling
     changed();
     return true;
+  }
+
+  // Where a card belongs on the board: both of its squares, even one already taken, so players can see them.
+  // Jacks have no squares of their own, so their spots are just the legal targets.
+  function spotsFor(card, targets) {
+    const own = R.cellsFor(card);
+    return own.length ? own.slice() : targets.slice();
   }
 
   // ---- incoming from the relay ----
@@ -197,7 +205,7 @@ export function createHost(opts) {
       if (!game.hands[i].includes(d.card)) return;
       const targets = R.targets(game, d.card, game.seats[i].team);
       if (!targets.length) { send(id, { t: "oops", code: "no-squares" }); return; }
-      aim = { card: d.card, targets, cell: nearest(targets, cursorHome) };
+      aim = { card: d.card, targets, spots: spotsFor(d.card, targets), cell: nearest(targets, cursorHome) };
       changed();
     } else if (d.t === "dir" && aim && !aim.cpu) {
       aim.cell = step(aim.targets, aim.cell, d.d);
@@ -206,6 +214,8 @@ export function createHost(opts) {
     } else if (d.t === "back" && aim && !aim.cpu) {
       aim = null; changed();
     } else if (d.t === "place" && aim && !aim.cpu) {
+      // A phone showing the board can name the square directly.
+      if (d.cell !== undefined) { if (!aim.targets.includes(d.cell)) return; aim.cell = d.cell; }
       doMove(i, { type: "play", card: aim.card, cell: aim.cell });
     } else if (d.t === "dead") {
       doMove(i, { type: "swap", card: d.card });
@@ -289,7 +299,7 @@ export function createHost(opts) {
   function snapshot() {
     return {
       screen, seats: seats.map((s) => ({ ...s, away: isAway(s) })), settings, teamsPref, sides: sides(), message,
-      game, aim, awayPrompt, deadline, online: [...online], standIn: [...standIn],
+      game, aim, awayPrompt, screenless, deadline, online: [...online], standIn: [...standIn],
       awaySeat: current() && isAway(current()) ? current() : null, problem: screen === "lobby" ? startProblem() : null,
     };
   }

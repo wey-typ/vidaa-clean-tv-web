@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1330">
+<title>Five Alight</title>
+<style>
+  :root { --night: #0F1330; --table: #171C45; --raise: #212862; --raise2: #2C3478; --ink: #FFFFFF; --dim: #C3C7EA; --gold: #FFC93C; --goldink: #2A1E00; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { min-height: 100%; background: var(--night); color: var(--ink); font: 400 17px/1.45 -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  body { padding: max(28px, env(safe-area-inset-top)) 20px 40px; }
+  main { max-width: 980px; margin: 0 auto; }
+  svg.ic { width: 1em; height: 1em; fill: currentColor; display: block; }
+  header { display: flex; align-items: center; gap: 14px; }
+  header .ic { color: var(--gold); width: 48px; height: 48px; }
+  h1 { font-size: clamp(40px, 8vw, 72px); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .tag { color: var(--dim); font-size: 20px; margin: 12px 0 34px; }
+  .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  a.way { display: flex; flex-direction: column; gap: 10px; padding: 26px 24px; border-radius: 26px; background: var(--table); color: inherit; text-decoration: none; }
+  a.way:hover, a.way:focus-visible { background: var(--raise); outline: none; }
+  a.way:focus-visible { box-shadow: 0 0 0 4px var(--gold); }
+  a.way .pic { height: 74px; display: flex; align-items: flex-end; gap: 6px; color: var(--gold); }
+  a.way h2 { font-size: 24px; letter-spacing: -.01em; }
+  a.way p { color: var(--dim); }
+  a.way .go { margin-top: auto; padding-top: 8px; font-weight: 800; color: var(--gold); }
+  a.way.main { background: var(--gold); color: var(--goldink); }
+  a.way.main p, a.way.main .go, a.way.main .pic { color: var(--goldink); }
+  a.way.main:hover, a.way.main:focus-visible { background: #FFD666; }
+  .rules { margin-top: 40px; padding: 26px 24px; border-radius: 26px; background: var(--table); }
+  .rules h2 { font-size: 22px; margin-bottom: 10px; }
+  .rules li { color: var(--dim); margin: 6px 0 0 20px; max-width: 70ch; }
+  .rules b { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <header><svg class="ic" viewBox="0 0 24 24"><path d="M9 2h6v2h1.5a1 1 0 0 1 1 1v1.2c1.9 1.3 3 3.6 3 6.3 0 3.2-1.6 5.9-4 7.2V21a1 1 0 0 1-1 1H8.5a1 1 0 0 1-1-1v-1.3c-2.4-1.3-4-4-4-7.2 0-2.7 1.1-5 3-6.3V5a1 1 0 0 1 1-1H9z"/></svg><h1>Five Alight</h1></header>
+  <p class="tag">A card-and-board game for 2 to 12 players. Light five lanterns in a row.</p>
+
+  <div class="ways">
+    <a class="way main" href="tv.html?screen=laptop">
+      <div class="pic"><svg viewBox="0 0 64 44" width="96" height="66" fill="currentColor"><rect x="6" y="2" width="52" height="32" rx="4"/><rect x="0" y="36" width="64" height="6" rx="3"/></svg></div>
+      <h2>Big screen</h2>
+      <p>Show the board on this laptop or TV browser. Everyone plays from their own phone.</p>
+      <span class="go">Open the board</span>
+    </a>
+    <a class="way" href="p.html?host=1">
+      <div class="pic"><svg viewBox="0 0 64 44" width="96" height="66" fill="currentColor"><rect x="4" y="4" width="16" height="36" rx="3"/><rect x="24" y="4" width="16" height="36" rx="3" opacity=".7"/><rect x="44" y="4" width="16" height="36" rx="3" opacity=".45"/></svg></div>
+      <h2>Phones only</h2>
+      <p>No big screen? This phone runs the game and everyone sees the board on their own phone.</p>
+      <span class="go">Open a room on this phone</span>
+    </a>
+    <a class="way" href="p.html">
+      <div class="pic"><svg viewBox="0 0 64 44" width="96" height="66" fill="currentColor"><rect x="22" y="2" width="20" height="40" rx="4"/></svg></div>
+      <h2>Join a game</h2>
+      <p>Someone already opened a game? Enter the 4-letter code they show you.</p>
+      <span class="go">Enter a code</span>
+    </a>
+  </div>
+
+  <section class="rules">
+    <h2>How to play</h2>
+    <ol>
+      <li><b>Play a card, place a chip.</b> Every card appears twice on the board. Put your chip on one of its squares.</li>
+      <li><b>Jacks are special.</b> A Wild jack goes on any empty square. A Snuff jack removes someone else's chip.</li>
+      <li><b>Make a line of five.</b> Across, down or diagonal. The lantern corners count for everyone. First side to finish its lines wins.</li>
+      <li><b>Stuck card?</b> If both its squares are taken, swap it for a new one once per turn.</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

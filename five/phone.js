@@ -1,35 +1,50 @@
-// Five Alight — phone page. A controller: shows your own hand, sends what you want to do; the TV decides everything.
-import { connect, randomId } from "./net.js";
-import { TEAM, cardFace, cardWords, chip, avatar, icon, esc, isWild, isSnuff } from "./look.js";
-import { play, unlock } from "./sound.js";
+// Five Alight — phone page. Usually a controller: it shows your own hand and sends what you want to do; the TV
+// (or laptop) decides everything. With ?host=1 this phone also runs the game itself for a phones-only game: then
+// every phone draws the board and players tap squares directly.
+import { connect, randomId, randomCode } from "./net.js";
+import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
+import { qrSvg } from "./qr.js";
+import { createBoard } from "./phoneboard.js";
+import { TEAM, cardFace, cardWords, avatar, icon, esc, isWild, isSnuff } from "./look.js";
+import { play, unlock, setSound, setMusic } from "./sound.js";
 
 // Any tap allows sound from then on.
 document.addEventListener("pointerdown", unlock, { capture: true });
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const PHONE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
 const store = {
   get: (k) => { try { return localStorage.getItem("fivep." + k); } catch (e) { return null; } },
   set: (k, v) => { try { localStorage.setItem("fivep." + k, v); } catch (e) { /* private mode */ } },
+  del: (k) => { try { localStorage.removeItem("fivep." + k); } catch (e) { /* private mode */ } },
 };
 
 let id = store.get("id");
 if (!id) { id = randomId(); store.set("id", id); }
 let conn = null, st = null, joinedOnce = false, lostAt = null, lastTurnKey = null, wakeLock = null, helloSent = false;
+let screenless = false;           // the last state said there is no TV: draw the board here
+const hosting = params.get("host") === "1";
+let host = null, hostCode = null, hostConn = "connecting", refusals = 0;
 
 for (const el of document.querySelectorAll(".lamp")) el.innerHTML = icon("lantern");
 $("code").value = (params.get("c") || store.get("code") || "").toUpperCase().slice(0, 4);
 $("name").value = store.get("name") || "";
+const where = () => (screenless ? "the host" : "the TV");
 
 function show(name) {
-  for (const s of ["join", "lobby", "game"]) $(s).classList.toggle("on", s === name);
+  for (const s of ["join", "lobby", "hostlobby", "game"]) $(s).classList.toggle("on", s === name);
 }
 
 function bar(text) { $("bar").textContent = text || ""; $("bar").classList.toggle("on", !!text); }
 
-function send(data) { if (conn) conn.send({ data }); }
+// To the game: through the relay, or straight into the host when this phone runs it.
+function send(data) {
+  if (host) host.onRelay({ type: "msg", from: id, data });
+  else if (conn) conn.send({ data });
+}
 
-// ---------- joining ----------
+// ---------- joining someone else's game ----------
 function join(code, name) {
   if (conn) conn.close();
   $("joinerr").textContent = "";
@@ -38,21 +53,22 @@ function join(code, name) {
   helloSent = false;
   conn = connect({
     code, role: "phone", id,
-    onState: (s) => { if (s !== "open") { if (joinedOnce) bar("Reconnecting to the TV…"); if (!lostAt) lostAt = Date.now(); } else { bar(""); lostAt = null; } },
+    onState: (s) => { if (s !== "open") { if (joinedOnce) bar("Reconnecting to " + where() + "…"); if (!lostAt) lostAt = Date.now(); } else { bar(""); lostAt = null; } },
     onReady: () => { joinedOnce = true; send({ t: "hello", name }); helloSent = true; },
     onMessage: (m) => { if (m.type === "msg" && m.data) onTv(m.data); },
     onRefused: (c) => {
       if (c === 4010) { bar(""); stop("Five Alight is open in another tab or browser on this phone."); return false; }
       if (c === 4008) { bar(""); stop("This game is full (12 players)."); return false; }
       if (c === 4004) {
-        // The TV has gone (reload, or it was turned off). Keep trying for a while if we were playing.
-        if (joinedOnce && (!lostAt || Date.now() - lostAt < 180000)) { bar("The TV has disconnected. Waiting for it…"); return true; }
-        bar(""); stop("No game with code " + code + ". Check the code on the TV."); return false;
+        // The game's screen has gone (reload, or it was turned off). Keep trying for a while if we were playing.
+        if (joinedOnce && (!lostAt || Date.now() - lostAt < 180000)) { bar(cap(where()) + " has disconnected. Waiting for it…"); return true; }
+        bar(""); stop("No game with code " + code + ". Check the code and try again."); return false;
       }
       return true;
     },
   });
 }
+const cap = (x) => String(x).charAt(0).toUpperCase() + String(x).slice(1);
 
 function stop(text) {
   if (conn) { conn.close(); conn = null; }
@@ -63,19 +79,75 @@ function stop(text) {
 
 $("joinbtn").addEventListener("click", () => {
   unlock(); play("click");
-  const code = $("code").value.trim().toUpperCase();
   const name = $("name").value.trim();
-  if (!/^[A-HJ-NP-Z]{4}$/.test(code)) { $("joinerr").textContent = "The code is 4 letters, shown on the TV."; return; }
+  if (hosting) {
+    if (!name) { $("joinerr").textContent = "Type your name."; $("name").focus(); return; }
+    startHosting(name);
+    return;
+  }
+  const code = $("code").value.trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z]{4}$/.test(code)) { $("joinerr").textContent = "The code is 4 letters, shown on the screen or the host's phone."; return; }
   if (!name) { $("joinerr").textContent = "Type your name."; $("name").focus(); return; }
   join(code, name);
 });
 $("code").addEventListener("input", () => { $("code").value = $("code").value.toUpperCase().replace(/[^A-Z]/g, ""); });
 
-// ---------- messages from the TV ----------
+// ---------- hosting a phones-only game ----------
+function loadSave() { try { return JSON.parse(store.get("hostsave")); } catch (e) { return null; } }
+
+function startHosting(name) {
+  store.set("name", name);
+  hostCode = store.get("hostcode") || randomCode();
+  host = createHost({
+    screenless: true,
+    saved: loadSave(),
+    save: (s) => store.set("hostsave", JSON.stringify(s)),
+    send: (to, data) => {
+      if (to === id) Promise.resolve().then(() => onTv(data)); // this phone's own player
+      else if (conn) conn.send({ to, data });
+    },
+    onChange: () => queueRender(),
+  });
+  host.onRelay({ type: "join", from: id });
+  send({ t: "hello", name });
+  hostNetwork();
+  keepAwake();
+}
+
+function hostNetwork() {
+  store.set("hostcode", hostCode);
+  conn = connect({
+    code: hostCode, role: "tv",
+    onState: (s) => { hostConn = s; bar(s === "open" ? "" : "Connecting to the game service…"); queueRender(); },
+    onReady: () => { refusals = 0; host.broadcast(); },
+    onMessage: (m) => host.onRelay(m),
+    onRefused: (c) => {
+      if (c !== 4009) return true;
+      // The room is still held by this phone's previous page, or someone else has the code.
+      refusals++;
+      if (refusals > 8 && !host.snapshot().game) { conn.close(); hostCode = randomCode(); refusals = 0; hostNetwork(); return false; }
+      return true;
+    },
+  });
+}
+
+function closeRoom() {
+  if (conn) conn.close();
+  conn = null; host = null;
+  store.del("hostsave"); store.del("hostcode");
+  setMusic(false);
+  location.href = "./";
+}
+
+let renderQueued = false;
+function queueRender() { if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } }
+
+// ---------- messages from the game ----------
 function onTv(d) {
   if (d.t === "oops") { play("nope"); flash(d.code === "no-squares" ? "That card has nowhere to go." : "That didn't work. Try again."); return; }
   if (d.t !== "state") return;
   st = d;
+  screenless = !!st.screenless;
   // Back in the lobby without a seat (e.g. joined during a game): ask for one once.
   if (st.screen === "lobby" && !st.seated && !st.kicked && !helloSent) { send({ t: "hello", name: store.get("name") }); helloSent = true; }
   if (st.screen !== "lobby") helloSent = false;
@@ -88,6 +160,9 @@ function flash(text) { $("hint").textContent = text; clearTimeout(flashTimer); f
 // ---------- rendering ----------
 function render() {
   if (!st) return;
+  document.body.classList.toggle("screenless", screenless);
+  if (host) { const s = host.snapshot(); setSound(s.settings.sound !== "off"); setMusic(s.settings.music !== "off"); }
+  if (host && st.screen === "lobby") return renderHostLobby();
   if (st.screen === "lobby" || (!st.me && st.screen !== "lobby")) return renderLobby();
   show("game");
   const pub = st.pub, me = st.me;
@@ -98,6 +173,7 @@ function render() {
     if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
     play("turn");
   }
+  if (screenless) boardSounds(pub);
   keepAwake();
 
   // Status: whose turn, and the team's lanterns.
@@ -107,9 +183,14 @@ function render() {
   let big, small;
   if (pub.over) {
     big = pub.over.draw ? "A draw" : pub.over.winner === myTeam ? "Your side wins!" : TEAM[pub.over.winner].name + " wins";
-    small = "Waiting for the TV";
-  } else if (mine) { big = "Your turn"; small = me.aiming ? "Move the light on the TV, then Place" : "Tap a card to play it"; }
-  else { big = esc(turn.name) + "'s turn"; small = pub.aim ? (turn.kind === "cpu" ? "Playing " : "Placing ") + cardWords(pub.aim.card) : turn.away ? "Away" : "Choosing a card"; }
+    small = host ? "Choose what's next below" : "Waiting for " + where();
+  } else if (mine) {
+    big = "Your turn";
+    small = me.aiming ? (screenless ? "Tap a lit square to place" : "Move the light on the TV, then Place") : "Tap a card to play it";
+  } else {
+    big = esc(turn.name) + "'s turn";
+    small = pub.aim ? (turn.kind === "cpu" ? "Playing " : "Placing ") + cardWords(pub.aim.card) : turn.away ? "Away" : "Choosing a card";
+  }
   const who = pub.over ? null : turn;
   $("status").className = mine && !pub.over ? "mine" : "";
   $("status").style.setProperty("--tc", TEAM[myTeam].color); $("status").style.setProperty("--ti", TEAM[myTeam].ink);
@@ -120,12 +201,24 @@ function render() {
   // Over
   if (pub.over) {
     $("over").innerHTML = pub.over.draw ? "<h1>Nobody could move</h1>" :
-      `${avatar(pub.over.winner, TEAM[pub.over.winner].name)}<h1>${pub.over.winner === myTeam ? "Your side lit the lanterns!" : TEAM[pub.over.winner].name + " lit the lanterns"}</h1><p class="dim">The TV can start another game.</p>`;
+      `${avatar(pub.over.winner, TEAM[pub.over.winner].name)}<h1>${pub.over.winner === myTeam ? "Your side lit the lanterns!" : TEAM[pub.over.winner].name + " lit the lanterns"}</h1>` +
+      `<p class="dim">${host ? "" : cap(where()) + " can start another game."}</p>`;
   } else $("over").innerHTML = "";
 
-  // Hand and controller share one screen. The controller only works while a card is being placed.
   const aiming = !!(mine && me.aiming && pub.aim);
-  $("pad").classList.toggle("on", !pub.over);
+
+  // Phones-only: the board, with this card's squares lit.
+  if (screenless) {
+    drawStrip(pub);
+    const legal = new Set(aiming ? pub.aim.targets : []);
+    const spots = new Set(pub.aim && pub.aim.spots ? pub.aim.spots.filter((c) => !legal.has(c) && !(pub.aim.cpu && c === pub.aim.cell)) : []);
+    board().draw({ chips: pub.chips, lines: pub.lines, legal, spots,
+      cursor: pub.aim && pub.aim.cpu ? pub.aim.cell : null, last: pub.last && pub.last.cell !== undefined ? pub.last.cell : null });
+    $("boardwrap").style.display = "";
+  }
+
+  // TV games: hand and controller share one screen; the controller only works while a card is being placed.
+  $("pad").classList.toggle("on", !pub.over && !screenless);
   $("pad").classList.toggle("live", aiming);
   for (const b of document.querySelectorAll("#pad button")) b.disabled = !aiming;
   $("handwrap").style.display = pub.over ? "none" : "";
@@ -142,11 +235,12 @@ function render() {
   $("passbox").classList.toggle("on", mine && me.plays === 0 && !pub.over);
   let hint = "";
   if (!pub.over) {
-    if (aiming) hint = aimHelp(sel) + " Use the pad, then Place.";
-    else if (mine) hint = me.plays === 0 ? "None of your cards can be played." : "Tap a card to play it. Its squares light up on the TV.";
+    if (aiming) hint = aimHelp(sel) + (screenless ? " Tap a lit square." : " Use the pad, then Place.");
+    else if (mine) hint = me.plays === 0 ? "None of your cards can be played." : screenless ? "Tap a card to see where it goes." : "Tap a card to play it. Its squares light up on the TV.";
     else hint = "Your cards. Plan your next move while you wait.";
   }
   $("hint").textContent = hint;
+  renderHostBox(pub);
 }
 
 function aimHelp(card) {
@@ -154,6 +248,67 @@ function aimHelp(card) {
   if (isSnuff(card)) return "Snuff: pick a chip to remove.";
   return cardWords(card) + ": one of its two squares.";
 }
+
+// The board for phones-only games, built on first use.
+let boardView = null;
+function board() {
+  if (!boardView) boardView = createBoard($("pboard"), onSquare);
+  return boardView;
+}
+function onSquare(cell) {
+  if (!st || !st.me || !st.me.myTurn || !st.me.aiming || !st.pub.aim) return;
+  if (!st.pub.aim.targets.includes(cell)) { play("nope"); return; }
+  play("place", st.me.team);
+  send({ t: "place", n: st.pub.n, cell });
+}
+
+// Who is playing, in turn order, for phones-only games (there's no TV to show it).
+function drawStrip(pub) {
+  $("pstrip").innerHTML = pub.seats.map((p, i) =>
+    `<div class="p${i === pub.turn && !pub.over ? " now" : ""}">${avatar(p.team, p.name)}${esc(p.name)}</div>`).join("");
+}
+
+// With no TV, each phone plays the board sounds itself.
+let soundN = null, soundLines = 0, soundOver = false;
+function boardSounds(pub) {
+  if (soundN === null) { soundN = pub.n; soundLines = pub.lines.length; soundOver = !!pub.over; return; }
+  if (pub.n !== soundN && pub.last) {
+    const l = pub.last;
+    if (l.kind === "place" && !(pub.seats[l.seat] && pub.seats[l.seat].me)) play("place", l.team);
+    else if (l.kind === "remove") play("snuff");
+    else if (l.kind === "swap") play("swap");
+  }
+  if (pub.lines.length > soundLines && !pub.over) setTimeout(() => play("line"), 250);
+  if (pub.over && !soundOver) play(pub.over.draw ? "swap" : "win");
+  soundN = pub.n; soundLines = pub.lines.length; soundOver = !!pub.over;
+}
+
+// Choices only the host phone can make during a game: what to do about an away player, and what's next after a win.
+function renderHostBox(pub) {
+  const box = $("hostbox");
+  if (!host) { box.innerHTML = ""; return; }
+  const s = host.snapshot();
+  let html = "";
+  if (s.awayPrompt && s.awaySeat) {
+    html = `<div class="box"><b>${esc(s.awaySeat.name)} is away</b><button data-h="wait">Keep waiting</button>` +
+      `<button data-h="turn">Computer plays this turn</button><button data-h="until">Computer plays until they're back</button></div>`;
+  } else if (pub.over) {
+    html = `<div class="box"><button class="primary" data-h="again">Play again</button><button data-h="lobby">Back to the lobby</button></div>`;
+  } else {
+    html = `<button data-h="end">End this game</button>`;
+  }
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+$("hostbox").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-h]");
+  if (!b || !host) return;
+  play("click");
+  const h = b.dataset.h;
+  if (h === "wait" || h === "turn" || h === "until") host.awayChoice(h);
+  else if (h === "again") host.playAgain();
+  else if (h === "lobby") host.toLobby();
+  else if (h === "end" && confirm("End this game for everyone and go back to the lobby?")) host.toLobby();
+});
 
 function renderLobby() {
   show("lobby");
@@ -163,10 +318,10 @@ function renderLobby() {
     $("lobbytext").textContent = "You'll be able to join the next one.";
   } else if (st.kicked) {
     $("lobbytitle").textContent = "You're watching";
-    $("lobbytext").textContent = "The TV took you out of this game. Tap below to join again.";
+    $("lobbytext").textContent = cap(where()) + " took you out of this game. Tap below to join again.";
   } else if (st.seated) {
     $("lobbytitle").textContent = "You're in";
-    $("lobbytext").textContent = "Waiting for the TV to start the game.";
+    $("lobbytext").textContent = "Waiting for " + where() + " to start the game.";
   } else {
     $("lobbytitle").textContent = "The game is full";
     $("lobbytext").textContent = "12 players at most.";
@@ -177,6 +332,59 @@ function renderLobby() {
   $("lobbylist").innerHTML = l.seats.map((s) => `<div class="row${s.me ? " me" : ""}">${avatar(s.team < 3 ? s.team : 0, s.name)}<span>${esc(s.name)}${s.me ? " (you)" : ""}</span>` +
     `<span class="tag">${s.kind === "cpu" ? "Computer" : s.away ? "Away" : solo ? "" : TEAM[s.team] ? TEAM[s.team].name : ""}</span></div>`).join("");
 }
+
+// ---------- the host phone's lobby ----------
+const SETTING_ROWS = [
+  ["need", "Lines to win", (v) => (v === "auto" ? "Auto" : v)],
+  ["timer", "Turn timer", (v) => ({ off: "Off", soft: "Reminder", hard: "Strict" })[v] || v],
+  ["secs", "Seconds per turn", (v) => v + " s"],
+  ["standIn", "Offer computer for away players", (v) => (v ? "After " + v + " s" : "Never")],
+  ["sound", "Sound effects", (v) => (v === "on" ? "On" : "Off")],
+  ["music", "Music", (v) => (v === "on" ? "On" : "Off")],
+];
+
+function renderHostLobby() {
+  show("hostlobby");
+  const s = host.snapshot();
+  $("hcode").textContent = hostCode;
+  const url = PHONE_URL + "?c=" + hostCode;
+  if ($("hqr").dataset.url !== url) { $("hqr").innerHTML = qrSvg(url, 118); $("hqr").dataset.url = url; }
+  $("hconn").textContent = hostConn === "open" ? "" : "Connecting to the game service…";
+  const n = s.seats.length, solo = n <= 3;
+  $("hcount").textContent = n === 1 ? "1 player. Add one more to start." : n + " players" + (solo ? "" : ", " + s.sides + " teams");
+  $("hseats").innerHTML = s.seats.map((x) => {
+    const team = !solo && x.team < 3 ? `<button class="pill team" style="--tc:${TEAM[x.team].color};--ti:${TEAM[x.team].ink}" data-team="${x.id}">${TEAM[x.team].name}</button>` : "";
+    const level = x.kind === "cpu" ? `<button class="pill" data-level="${x.id}">${cap(x.level)}</button>` : "";
+    const remove = x.id === id ? "" : `<button class="x" data-remove="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button>`;
+    return `<div class="row${x.id === id ? " me" : ""}">${avatar(x.team < 3 ? x.team : 0, x.name)}<span class="nm">${esc(x.name)}${x.id === id ? " (you)" : x.away ? " (away)" : ""}</span>${level}${team}${remove}</div>`;
+  }).join("");
+  $("hauto").style.display = $("hsides").style.display = n > 3 ? "" : "none";
+  $("hsides").textContent = "Sides: " + s.sides;
+  $("hsetlist").innerHTML = SETTING_ROWS.map(([k, label, fmt]) => `<button class="setrow" data-set="${k}"><span>${label}</span><span>${fmt(s.settings[k])}</span></button>`).join("");
+  $("hmsg").textContent = s.message || (n >= 2 ? s.problem || "" : "");
+  keepAwake();
+}
+
+$("hseats").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || !host) return;
+  play("click");
+  if (b.dataset.team) host.cycleTeam(b.dataset.team, 1);
+  else if (b.dataset.level) { const x = host.snapshot().seats.find((q) => q.id === b.dataset.level); host.setLevel(x.id, LEVELS[(LEVELS.indexOf(x.level) + 1) % 3]); }
+  else if (b.dataset.remove) host.removeSeat(b.dataset.remove);
+});
+$("hsetlist").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-set]");
+  if (!b || !host) return;
+  play("click");
+  const k = b.dataset.set, ch = SETTING_CHOICES[k], cur = ch.indexOf(host.snapshot().settings[k]);
+  host.setSetting(k, ch[(cur + 1) % ch.length]);
+});
+$("haddcpu").addEventListener("click", () => { play("click"); host && host.addCpu(); });
+$("hauto").addEventListener("click", () => { play("click"); host && host.autoTeams(); });
+$("hsides").addEventListener("click", () => { play("click"); host && host.setTeams(host.snapshot().sides === 2 ? 3 : 2); });
+$("hstart").addEventListener("click", () => { play("select"); host && host.start(); });
+$("hclose").addEventListener("click", () => { play("back"); if (confirm("Close the room? Everyone in it will be disconnected.")) closeRoom(); });
 
 // ---------- input ----------
 $("hand").addEventListener("click", (e) => {
@@ -196,31 +404,44 @@ $("passbtn").addEventListener("click", () => { if (!st) return; play("click"); s
 $("quitbtn").addEventListener("click", () => { play("back"); send({ t: "quit" }); if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
 $("sitbtn").addEventListener("click", () => { play("click"); send({ t: "sit", name: store.get("name") }); });
 
-// Keep the screen on during a game (where the browser allows it).
+// Keep the screen on during a game, and all the time on the host phone (where the browser allows it).
 async function keepAwake() {
   if (wakeLock || !navigator.wakeLock || document.visibilityState !== "visible") return;
   try { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => (wakeLock = null)); } catch (e) { /* not allowed yet */ }
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") { if (conn) conn.wake(); if (st && st.screen !== "lobby") keepAwake(); }
+  if (document.visibilityState === "visible") { if (conn) conn.wake(); if (host || (st && st.screen !== "lobby")) keepAwake(); }
 });
 
 // ---------- start ----------
 show("join");
-const autoCode = $("code").value;
-// Coming back to the same game (page reload, phone woke up, scanned again): rejoin straight away.
-if (/^[A-HJ-NP-Z]{4}$/.test(autoCode) && $("name").value && store.get("code") === autoCode) join(autoCode, $("name").value);
+if (hosting) {
+  // This phone will run the game. The join screen asks only for a name.
+  $("codebox").style.display = "none";
+  $("joinbtn").textContent = "Open a room";
+  document.querySelector("#join .hero p").textContent = "This phone runs a game for phones only. Everyone sees the board on their own phone. Others join with the code you'll get.";
+  // Coming back to a room this phone was running (reload, or the browser was closed): reopen it straight away.
+  if (store.get("hostcode") && $("name").value && loadSave()) startHosting($("name").value);
+} else {
+  const autoCode = $("code").value;
+  // Coming back to the same game (page reload, phone woke up, scanned again): rejoin straight away.
+  if (/^[A-HJ-NP-Z]{4}$/.test(autoCode) && $("name").value && store.get("code") === autoCode) join(autoCode, $("name").value);
+}
 
-// Layout check without a TV: ?demo=hand | aim | wait | lobby
+// Layout check without a TV: ?demo=hand | aim | wait | lobby | board
 if (params.get("demo")) {
   const d = params.get("demo");
   const seats = [{ name: "Ana", kind: "phone", team: 0, count: 6, me: true }, { name: "Lumen", kind: "cpu", level: "hard", team: 1, count: 6 },
     { name: "Ben", kind: "phone", team: 0, count: 6 }, { name: "Wisp", kind: "cpu", level: "normal", team: 1, count: 6 }];
   const mine = d !== "wait";
-  st = { t: "state", screen: d === "lobby" ? "lobby" : "game", seated: true,
+  const chips = Array(100).fill(-1);
+  [12, 13, 23, 34, 45, 56, 61, 72].forEach((c, k) => (chips[c] = k % 2));
+  st = { t: "state", screen: d === "lobby" ? "lobby" : "game", seated: true, screenless: d === "board",
     lobby: { seats: seats.map((s) => ({ ...s, away: false })), sides: 2 },
-    pub: { seats, teams: 2, need: 2, lines: [{ team: 0, cells: [] }], turn: mine ? 0 : 1, n: 9, swapped: false, over: null,
-      aim: d === "aim" ? { card: "JD" } : d === "wait" ? { card: "7H" } : null },
-    me: { seat: 0, hand: ["7H", "JD", "QS", "2C", "JS", "TD"], dead: [false, false, false, true, false, false], myTurn: mine, team: 0, plays: 5, aiming: d === "aim" } };
+    pub: { seats, teams: 2, need: 2, chips, lines: [{ team: 0, cells: [] }], turn: mine ? 0 : 1, n: 9, swapped: false, over: null,
+      last: { kind: "place", cell: 72, seat: 1, team: 1 },
+      aim: d === "aim" || d === "board" ? { card: "7H", targets: [28], spots: [28, 61], cell: 28 } : d === "wait" ? { card: "7H" } : null },
+    me: { seat: 0, hand: ["7H", "JD", "QS", "2C", "JS", "TD", "5D"], dead: [false, false, false, true, false, false, false], myTurn: mine, team: 0, plays: 5, aiming: d === "aim" || d === "board" } };
+  screenless = st.screenless;
   render();
 }

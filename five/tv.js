@@ -9,9 +9,11 @@ import { play, unlock, setSound, setMusic } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const PHONE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
-const HOME_URL = "../";
-const KEYS = { 37: "left", 38: "up", 39: "right", 40: "down", 13: "ok", 8: "back", 27: "back", 461: "back", 10009: "back" };
+const KEYS = { 37: "left", 38: "up", 39: "right", 40: "down", 13: "ok", 32: "ok", 8: "back", 27: "back", 461: "back", 10009: "back" };
 const params = new URLSearchParams(location.search);
+// ?screen=laptop: opened from the start page on a computer. Same game; mouse and keyboard words, Home is the start page.
+const laptop = params.get("screen") === "laptop";
+const HOME_URL = laptop ? "./" : "../";
 const demo = params.get("demo");
 
 // ---------- storage ----------
@@ -139,7 +141,7 @@ function renderLobby(s) {
     `<small>${n === 1 ? "Add one more to start" : n <= 3 ? "Everyone for themselves" : s.sides + " teams"}</small>`;
   const order = seatOrder(s);
   const focusedSeat = lobbyFocus.area === "seats" ? order[lobbyFocus.i] : null;
-  const seatRow = (x) => `<div class="seat${x.away ? " away" : ""}${focusedSeat && focusedSeat.id === x.id ? " focus" : ""}">` +
+  const seatRow = (x) => `<div class="seat${x.away ? " away" : ""}${focusedSeat && focusedSeat.id === x.id ? " focus" : ""}" data-seat="${order.indexOf(x)}">` +
     `${avatar(x.team < 3 ? x.team : 0, x.name)}<span class="who"><span class="nm">${esc(x.name)}</span>` +
     `${x.kind === "cpu" ? `<span class="tag2">Computer, ${x.level}</span>` : x.away ? '<span class="tag2">Away</span>' : ""}</span></div>`;
   const open = n < 12 ? '<div class="seat open">Open seat</div>' : "";
@@ -158,7 +160,7 @@ function renderLobby(s) {
   const btns = lobbyButtons(s);
   if (lobbyFocus.area === "btns" && lobbyFocus.i >= btns.length) lobbyFocus.i = btns.length - 1;
   if (lobbyFocus.area === "seats" && lobbyFocus.i >= order.length) lobbyFocus = order.length ? { area: "seats", i: order.length - 1 } : { area: "btns", i: 0 };
-  $("btns").innerHTML = btns.map((b, i) => `<div class="btn${b.primary ? " primary" : ""}${lobbyFocus.area === "btns" && lobbyFocus.i === i ? " focus" : ""}">${b.label}</div>`).join("");
+  $("btns").innerHTML = btns.map((b, i) => `<div class="btn${b.primary ? " primary" : ""}${lobbyFocus.area === "btns" && lobbyFocus.i === i ? " focus" : ""}" data-btn="${i}">${b.label}</div>`).join("");
   $("msg").textContent = s.message || (s.seats.length >= 2 ? s.problem || "" : "");
 }
 
@@ -168,7 +170,7 @@ const center = (cell) => [(cell % 10) * STEP + 45.5, Math.floor(cell / 10) * STE
 const SUIT_INK = SUIT_COLOR;
 const RANKS = { T: "10" };
 let cells = null, cursorEl = null;
-let shown = { chips: null, locked: null, legal: new Set(), lines: 0, aimCell: null, aiming: false, n: null, turnSeat: null, overSeen: false };
+let shown = { chips: null, locked: null, legal: new Set(), spots: new Set(), lines: 0, aimCell: null, aiming: false, n: null, turnSeat: null, overSeen: false };
 
 // The face of a card as rank + suit (or Wild / Snuff), coloured by suit ink.
 function face(card) {
@@ -190,7 +192,7 @@ function buildBoard() {
   b.innerHTML = html;
   cells = Array.from(b.querySelectorAll(".sq"));
   cursorEl = $("cursor");
-  shown = { chips: Array(100).fill(-1), locked: new Set(), legal: new Set(), lines: 0, aimCell: null, aiming: false, n: null, turnSeat: null, overSeen: false };
+  shown = { chips: Array(100).fill(-1), locked: new Set(), legal: new Set(), spots: new Set(), lines: 0, aimCell: null, aiming: false, n: null, turnSeat: null, overSeen: false };
   $("threads").innerHTML = "";
 }
 
@@ -247,6 +249,11 @@ function updateBoard(s) {
   for (const c of legal) if (!shown.legal.has(c)) cells[c].classList.add("legal");
   for (const c of shown.legal) if (!legal.has(c)) cells[c].classList.remove("legal");
   shown.legal = legal;
+  // The card's other square, already taken: still marked so the player can see both places it belongs.
+  const spots = new Set(s.aim && s.aim.spots ? s.aim.spots.filter((c) => !legal.has(c) && !(s.aim.cpu && c === s.aim.cell)) : []);
+  for (const c of spots) if (!shown.spots.has(c)) cells[c].classList.add("spot");
+  for (const c of shown.spots) if (!spots.has(c)) cells[c].classList.remove("spot");
+  shown.spots = spots;
   const cur = s.aim ? s.aim.cell : null;
   if (cur !== shown.aimCell) {
     if (cur === null) cursorEl.classList.remove("on");
@@ -314,7 +321,7 @@ function renderGame(s) {
     return `<div class="pl${i === g.turn && !g.over ? " now" : ""}">${avatar(p.team, p.name)}<span class="nm">${esc(p.name)}</span>${badge}` +
       `<span class="cnt">${g.hands[i].length} cards</span>${g.tops[i] ? cardBox(g.tops[i], "mini") : '<div class="pc mini none"></div>'}</div>`;
   }).join("");
-  $("footer").innerHTML = `<span>Draw pile: ${g.deck.length}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win · Back for the menu</span>`;
+  $("footer").innerHTML = `<span>Draw pile: ${g.deck.length}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win · ${laptop ? "Click or Esc" : "Back"} for the menu</span>`;
 }
 
 function sfx(name, team) { if (!demo) play(name, team); }
@@ -340,10 +347,10 @@ function renderMenu() {
   const o = $("overlay");
   if (!menu) { o.classList.remove("on"); o.innerHTML = ""; return; }
   o.classList.add("on");
-  const items = menu.items.map((it, i) => `<div class="opt${i === menu.i ? " focus" : ""}"><span>${it.label}</span>${it.value !== undefined ? `<span class="val">${it.value()}</span>` : ""}</div>`).join("");
+  const items = menu.items.map((it, i) => `<div class="opt${i === menu.i ? " focus" : ""}" data-opt="${i}"><span>${it.label}</span>${it.value !== undefined ? `<span class="val">${it.value()}</span>` : ""}</div>`).join("");
   o.classList.toggle("peek", menu.kind === "peek");
   if (menu.kind === "peek") { o.innerHTML = ""; return; }
-  o.innerHTML = `<div class="panel ${menu.cls || ""}" style="${menu.tc ? "--tc:" + menu.tc : ""}"><h1>${menu.title}</h1>${menu.text ? `<p>${menu.text}</p>` : ""}${items}<div class="hint">${menu.hint || "Up / Down to choose · OK to select · Back to close"}</div></div>`;
+  o.innerHTML = `<div class="panel ${menu.cls || ""}" style="${menu.tc ? "--tc:" + menu.tc : ""}"><h1>${menu.title}</h1>${menu.text ? `<p>${menu.text}</p>` : ""}${items}<div class="hint">${laptop ? "Click to choose · Esc to close" : menu.hint || "Up / Down to choose · OK to select · Back to close"}</div></div>`;
 }
 
 function openSeatMenu(seat) {
@@ -457,12 +464,47 @@ function lobbyKey(key, s) {
 }
 
 document.addEventListener("keydown", (e) => {
+  if (laptop && e.keyCode === 8) return; // Backspace on a laptop shouldn't leave the game; Esc does
   const key = KEYS[e.keyCode];
   unlock(); // the first remote press allows sound
   if (!key) return;
   e.preventDefault();
   press(key);
 });
+
+// ---------- mouse (laptop) ----------
+// Clicking does what moving the focus there and pressing OK would do.
+document.addEventListener("click", (e) => {
+  unlock();
+  const t = e.target.closest("[data-opt],[data-btn],[data-seat]");
+  if (menu) {
+    if (t && t.dataset.opt !== undefined) { menu.i = Number(t.dataset.opt); press("ok"); }
+    else if (!e.target.closest(".panel")) press("back");
+    return;
+  }
+  const s = host.snapshot();
+  if (s.screen === "lobby") {
+    if (!t) return;
+    lobbyFocus = t.dataset.btn !== undefined ? { area: "btns", i: Number(t.dataset.btn) } : { area: "seats", i: Number(t.dataset.seat) };
+    press("ok");
+  } else press("ok"); // during a game, a click opens the menu
+});
+
+// Fit the 1920×1080 screen into any window (a laptop); on the TV this is 1:1 and does nothing.
+function fit() {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const b = document.body;
+  if (Math.abs(k - 1) < 0.02) { b.style.transform = ""; b.style.left = b.style.top = ""; return; }
+  b.style.transform = `scale(${k})`;
+  b.style.left = Math.max(0, (innerWidth - 1920 * k) / 2) + "px";
+  b.style.top = Math.max(0, (innerHeight - 1080 * k) / 2) + "px";
+}
+addEventListener("resize", fit);
+fit();
+if (laptop) {
+  document.documentElement.classList.add("laptop");
+  addEventListener("keydown", (e) => { if (e.key === "f" || e.key === "F") (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); });
+}
 
 // ---------- start ----------
 if (demo) {

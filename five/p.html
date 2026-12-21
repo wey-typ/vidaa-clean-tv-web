@@ -102,6 +102,62 @@
   #pad button:disabled { pointer-events: none; }
   #game #hint { margin: 12px 4px 12px; min-height: 40px; }
 
+
+  /* ---- phones-only games: the board on the phone ---- */
+  #boardwrap { display: none; margin-top: 12px; } .screenless #boardwrap { display: block; }
+  .screenless #pad { display: none !important; }
+  #pboard { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 5px; background: var(--table); border-radius: 14px; }
+  .bc { position: relative; aspect-ratio: 1; border-radius: 4px; background: var(--paper); color: var(--sc);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity .2s; }
+  .bc b { font-size: min(14px, 3.5vw); font-weight: 800; line-height: 1; letter-spacing: -.5px; }
+  .bc .ic { width: 42%; height: auto; aspect-ratio: 1; }
+  .bc.free { background: var(--raise); color: var(--gold); } .bc.free .ic { width: 66%; }
+  .bc.t0 { background: #F59F00; color: #2B1A00; } .bc.t1 { background: #0E9F6E; color: #fff; } .bc.t2 { background: #7B4DFF; color: #fff; }
+  .bc.locked { box-shadow: inset 0 0 0 2px var(--gold); }
+  #pboard.aiming .bc:not(.legal):not(.free):not(.spot) { opacity: .28; }
+  .bc.legal { z-index: 1; }
+  .bc.legal::before { content: ""; position: absolute; inset: -3px; border: 3px solid var(--gold); border-radius: 7px; animation: ring .8s ease-in-out infinite alternate; }
+  @keyframes ring { from { opacity: 1; } to { opacity: .35; } }
+  .bc.spot { outline: 2px dashed var(--gold); outline-offset: -2px; }
+  .bc.cur, .bc.last { z-index: 2; box-shadow: 0 0 0 3px var(--gold); }
+  .bc.last:not(.cur) { box-shadow: 0 0 0 2px #fff; }
+  .bc.fresh::after, .bc.gone::after { content: ""; position: absolute; inset: 0; border-radius: 4px; pointer-events: none; }
+  .bc.fresh::after { background: #fff; animation: light .6s ease-out forwards; }
+  .bc.gone::after { background: #000; animation: snuffit .7s ease-out forwards; }
+  @keyframes light { from { opacity: .95; transform: scale(.5); } to { opacity: 0; transform: scale(1.6); } }
+  @keyframes snuffit { 0% { opacity: .8; } 40% { opacity: .1; } 60% { opacity: .5; } 100% { opacity: 0; } }
+  #pstrip { display: none; gap: 6px; margin-top: 10px; overflow-x: auto; } .screenless #pstrip { display: flex; }
+  #pstrip .p { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 20px; background: var(--table); font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #pstrip .p.now { box-shadow: inset 0 0 0 2px var(--gold); }
+  #pstrip .av { width: 26px; height: 26px; font-size: 13px; }
+  .screenless #hand { grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .screenless .card { border-radius: 8px; box-shadow: 0 3px 0 rgba(0,0,0,.28); }
+  .screenless .card .corner { left: 4px; top: 4px; } .screenless .card .corner b { font-size: 15px; } .screenless .card .corner .ic { width: 10px; height: 10px; }
+  .screenless .card .mid i { display: none; }
+  .screenless .card .note { font-size: 9px; bottom: 3px; }
+  .screenless #game #hint { min-height: 20px; margin: 10px 2px 8px; }
+  #hostbox { margin-top: 14px; display: grid; gap: 10px; }
+  #hostbox:empty { display: none; }
+  #hostbox .box { padding: 16px; border-radius: 20px; background: var(--table); display: grid; gap: 10px; }
+  #hostbox button { width: 100%; }
+
+  /* ---- the host phone's lobby ---- */
+  .hostcode { display: flex; gap: 16px; align-items: center; margin-top: 14px; }
+  #hqr { flex: none; width: 128px; height: 128px; background: #fff; border-radius: 12px; padding: 5px; }
+  #hqr svg { width: 100%; height: 100%; display: block; }
+  #hcode { font-size: 46px; font-weight: 800; letter-spacing: 8px; color: var(--gold); line-height: 1.05; }
+  .hostcode .url { font-size: 13px; color: var(--dim); word-break: break-all; }
+  .note2 { font-size: 14px; color: var(--dim); margin: 10px 4px 0; }
+  h2 { font-size: 20px; margin: 20px 4px 0; }
+  .row .pill { margin-left: 6px; padding: 7px 11px; border-radius: 12px; font-size: 14px; background: var(--raise); color: var(--ink); flex: none; }
+  .row .pill.team { color: var(--ti); background: var(--tc); }
+  .row .x { margin-left: 6px; padding: 7px 11px; border-radius: 12px; font-size: 15px; background: none; color: var(--dim); }
+  .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .hbtns button { padding: 14px 10px; font-size: 16px; }
+  .setrow { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; font-size: 16px; font-weight: 600; background: var(--table); }
+  .setrow span:last-child { color: var(--gold); font-weight: 800; }
+  summary { margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: var(--table); font-weight: 700; }
   #over { text-align: center; padding: 40px 10px; }
   #over .av { width: 84px; height: 84px; font-size: 40px; margin: 0 auto 14px; }
 </style>
@@ -114,8 +170,8 @@
     <div class="wordmark"><span class="lamp"></span>Five Alight</div>
     <p class="dim">Light five lanterns in a row. Your phone holds your cards and works as your controller.</p>
   </div>
-  <label for="code">Code on the TV</label>
-  <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text">
+  <div id="codebox"><label for="code">Code on the screen</label>
+  <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"></div>
   <label for="name">Your name</label>
   <input id="name" maxlength="14" autocomplete="nickname" spellcheck="false">
   <button id="joinbtn" class="primary wide">Join</button>
@@ -131,8 +187,24 @@
   <button id="quitbtn" class="wide">Leave</button>
 </section>
 
+<section id="hostlobby" class="screen">
+  <div class="wordmark"><span class="lamp"></span>Five Alight</div>
+  <div class="hero hostcode"><div id="hqr"></div><div><div class="dim">Others scan this, or open</div><div class="url">wey-typ.github.io/vidaa-clean-tv-web/five/p.html</div><div class="dim">and enter</div><div id="hcode">····</div></div></div>
+  <p class="note2">This phone runs the game. Keep its screen on and this page open.</p>
+  <div id="hconn" class="note2"></div>
+  <h2 id="hcount">Players</h2>
+  <div class="list" id="hseats"></div>
+  <div class="hbtns"><button id="haddcpu">Add computer</button><button id="hauto">Auto teams</button><button id="hsides">Sides: 2</button></div>
+  <details><summary>Game settings</summary><div id="hsetlist"></div></details>
+  <div class="err" id="hmsg"></div>
+  <button id="hstart" class="primary wide">Start game</button>
+  <button id="hclose" class="wide">Close the room</button>
+</section>
+
 <section id="game" class="screen">
   <div id="status"></div>
+  <div id="pstrip"></div>
+  <div id="boardwrap"><div id="pboard"></div></div>
   <div id="hint"></div>
   <div id="handwrap"><div id="hand"></div>
     <div id="passbox"><button id="passbtn" class="wide">Pass this turn</button></div>
@@ -153,6 +225,7 @@
     </div>
   </div>
   <div id="over"></div>
+  <div id="hostbox"></div>
 </section>
 
 <script type="module" src="phone.js"></script>

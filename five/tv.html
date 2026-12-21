@@ -9,8 +9,11 @@
   :root { --night: #0F1330; --table: #171C45; --raise: #212862; --raise2: #2C3478; --paper: #FBF7EC; --ink: #FFFFFF; --dim: #C3C7EA;
     --gold: #FFC93C; --goldink: #2A1E00; }
   * { box-sizing: border-box; margin: 0; }
-  html, body { width: 1920px; height: 1080px; overflow: hidden; color: var(--ink); background: var(--night);
+  html { width: 100%; height: 100%; overflow: hidden; background: var(--night); }
+  body { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 0 0; color: var(--ink); background: var(--night);
     font: 400 30px/1.3 -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  .laptop [data-btn], .laptop [data-opt], .laptop [data-seat] { cursor: pointer; }
+  .forlaptop { display: none; } .laptop .forlaptop { display: inline; } .laptop .fortv { display: none; }
   .ic { width: 1em; height: 1em; fill: currentColor; display: block; }
   .screen { position: absolute; inset: 0; display: none; }
   .screen.on { display: block; }
@@ -83,6 +86,10 @@
   .sq.t2 .bd { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
   .sq.locked { box-shadow: inset 0 0 0 5px var(--gold); }
   #board.aiming .sq:not(.legal):not(.free) { opacity: .3; }
+  /* The card's other square when it is already taken: shown, with a dashed ring, but not choosable. */
+  .sq.spot { opacity: 1 !important; outline: 5px dashed var(--gold); outline-offset: -5px; }
+  .sq.spot::before { content: "Taken"; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); z-index: 2;
+    background: var(--gold); color: var(--goldink); font-size: 17px; font-weight: 800; padding: 1px 8px; border-radius: 8px; }
   .sq.fresh::after { content: ""; position: absolute; inset: 0; border-radius: 10px; background: #fff; animation: light .55s ease-out forwards; }
   .sq.gone::after { content: ""; position: absolute; inset: 0; border-radius: 10px; background: #000; animation: snuff .7s ease-out forwards; }
   @keyframes light { from { opacity: .95; transform: scale(.6); } to { opacity: 0; transform: scale(1.25); } }
@@ -184,7 +191,7 @@
   </div>
   <div id="msg"></div>
   <div id="btns"></div>
-  <div class="hint">Arrows to move. On a player, ◀ ▶ changes team. OK to choose, Back for Home.</div>
+  <div class="hint"><span class="fortv">Arrows to move. On a player, ◀ ▶ changes team. OK to choose, Back for Home.</span><span class="forlaptop">Click to choose, or use the arrow keys and Enter. On a player, ◀ ▶ changes team. F for full screen, Esc to leave.</span></div>
 </section>
 
 <section id="game" class="screen">
