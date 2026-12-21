@@ -1,6 +1,6 @@
 // Five Alight — phone page. A controller: shows your own hand, sends what you want to do; the TV decides everything.
 import { connect, randomId } from "./net.js";
-import { TEAM, cardFace, cardWords, chip, icon, esc, isWild, isSnuff } from "./look.js";
+import { TEAM, cardFace, cardWords, chip, avatar, icon, esc, isWild, isSnuff } from "./look.js";
 import { play, unlock } from "./sound.js";
 
 // Any tap allows sound from then on.
@@ -109,14 +109,17 @@ function render() {
     small = "Waiting for the TV";
   } else if (mine) { big = "Your turn"; small = me.aiming ? "Move the light on the TV, then Place" : "Tap a card to play it"; }
   else { big = esc(turn.name) + "'s turn"; small = pub.aim ? (turn.kind === "cpu" ? "Playing " : "Placing ") + cardWords(pub.aim.card) : turn.away ? "Away" : "Choosing a card"; }
-  $("status").className = mine ? "mine" : "";
-  $("status").innerHTML = `${chip(mine ? myTeam : turn.team)}<div><div class="big">${big}</div><div class="small">${small}</div></div>` +
-    `<div id="lamps" style="color:${TEAM[myTeam].color}">${TEAM[myTeam].name}<div class="l">${lamps}</div></div>`;
+  const who = pub.over ? null : turn;
+  $("status").className = mine && !pub.over ? "mine" : "";
+  $("status").style.setProperty("--tc", TEAM[myTeam].color); $("status").style.setProperty("--ti", TEAM[myTeam].ink);
+  $("status").innerHTML = (who ? avatar(who.team, who.name) : avatar(pub.over.draw ? myTeam : pub.over.winner, "★")) +
+    `<div><div class="big">${big}</div><div class="small">${small}</div></div>` +
+    `<div id="lamps" aria-label="${TEAM[myTeam].name}: ${lit} of ${pub.need} lines">${lamps}</div>`;
 
   // Over
   if (pub.over) {
     $("over").innerHTML = pub.over.draw ? "<h1>Nobody could move</h1>" :
-      `${chip(pub.over.winner)}<h1>${pub.over.winner === myTeam ? "Your side lit the lanterns!" : TEAM[pub.over.winner].name + " lit the lanterns"}</h1><p class="dim">The TV can start another game.</p>`;
+      `${avatar(pub.over.winner, TEAM[pub.over.winner].name)}<h1>${pub.over.winner === myTeam ? "Your side lit the lanterns!" : TEAM[pub.over.winner].name + " lit the lanterns"}</h1><p class="dim">The TV can start another game.</p>`;
   } else $("over").innerHTML = "";
 
   const aiming = mine && me.aiming;
@@ -131,7 +134,7 @@ function render() {
   const canSwap = mine && !pub.swapped;
   $("hand").innerHTML = me.hand.map((c, i) => {
     const dead = me.dead[i];
-    const note = dead ? (canSwap ? "dead · tap to swap" : "dead") : isWild(c) ? "any square" : isSnuff(c) ? "remove a chip" : "";
+    const note = dead ? (canSwap ? "Tap to swap" : "No squares") : "";
     return `<div class="card${dead ? " dead" : ""}${mine ? "" : " idle"}" data-i="${i}">${cardFace(c)}<div class="note">${note}</div></div>`;
   }).join("");
   $("passbox").classList.toggle("on", mine && me.plays === 0 && !pub.over);
@@ -165,8 +168,8 @@ function renderLobby() {
   $("sitbtn").style.display = st.screen === "lobby" && st.kicked ? "" : "none";
   $("quitbtn").style.display = st.screen === "lobby" && st.seated ? "" : "none";
   const solo = l.seats.length <= 3;
-  $("lobbylist").innerHTML = l.seats.map((s) => `<div class="row${s.me ? " me" : ""}">${solo ? "" : chip(s.team)}<span>${esc(s.name)}${s.me ? " (you)" : ""}</span>` +
-    `<span class="tag">${s.kind === "cpu" ? "computer" : s.away ? "away" : ""}</span></div>`).join("");
+  $("lobbylist").innerHTML = l.seats.map((s) => `<div class="row${s.me ? " me" : ""}">${avatar(s.team < 3 ? s.team : 0, s.name)}<span>${esc(s.name)}${s.me ? " (you)" : ""}</span>` +
+    `<span class="tag">${s.kind === "cpu" ? "Computer" : s.away ? "Away" : solo ? "" : TEAM[s.team] ? TEAM[s.team].name : ""}</span></div>`).join("");
 }
 
 // ---------- input ----------

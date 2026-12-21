@@ -4,7 +4,7 @@ import { CORNERS } from "./rules.js";
 import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
 import { connect, randomCode } from "./net.js";
 import { qrSvg } from "./qr.js";
-import { TEAM, SUIT_COLOR, cardWords, chip, icon, esc, isWild, isSnuff } from "./look.js";
+import { TEAM, SUIT_COLOR, cardWords, cardFace, chip, avatar, icon, esc, isWild, isSnuff } from "./look.js";
 import { play, unlock, setSound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
@@ -106,26 +106,49 @@ function render() {
   renderMenu();
 }
 
+// A string of five lanterns across the top of the lobby; one lights for each player who joins.
+let garlandLit = -1;
+function drawGarland(n) {
+  const lit = Math.min(5, n);
+  if (lit === garlandLit) return;
+  garlandLit = lit;
+  const P = [[960, 26], [1380, 150], [1800, 26]];
+  let html = `<path d="M${P[0]} Q${P[1]} ${P[2]}" fill="none" stroke="#3A4180" stroke-width="3"/>`;
+  for (let k = 0; k < 5; k++) {
+    const t = 0.12 + k * 0.19, u = 1 - t;
+    const x = u * u * P[0][0] + 2 * u * t * P[1][0] + t * t * P[2][0];
+    const y = u * u * P[0][1] + 2 * u * t * P[1][1] + t * t * P[2][1];
+    html += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 16}" stroke="#3A4180" stroke-width="3"/>` +
+      `<path class="lamp${k < lit ? " lit" : ""}" transform="translate(${x - 26} ${y + 12}) scale(2.2)" d="${LANTERN}"/>`;
+  }
+  $("garland").innerHTML = html;
+}
+const LANTERN = "M9 2h6v2h1.5a1 1 0 0 1 1 1v1.2c1.9 1.3 3 3.6 3 6.3 0 3.2-1.6 5.9-4 7.2V21a1 1 0 0 1-1 1H8.5a1 1 0 0 1-1-1v-1.3c-2.4-1.3-4-4-4-7.2 0-2.7 1.1-5 3-6.3V5a1 1 0 0 1 1-1H9z";
+
 function renderLobby(s) {
   $("lamp").innerHTML = icon("lantern");
   $("code").textContent = code;
   const url = PHONE_URL + "?c=" + code;
   if ($("qr").dataset.url !== url) { $("qr").innerHTML = qrSvg(url, 288); $("qr").dataset.url = url; }
-  $("lobbyurl").textContent = "or open wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
+  $("lobbyurl").textContent = "Link: wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
+  drawGarland(s.seats.length);
   $("conn").textContent = demo ? "Demo mode (offline)" : connState === "open" ? "" : "Connecting to the game service…";
   const n = s.seats.length;
-  $("seatcount").textContent = n === 0 ? "Waiting for players" : n + (n === 1 ? " player" : " players") + (n > 0 && n <= 3 ? " · everyone for themselves" : " · " + s.sides + " teams");
+  $("seatcount").innerHTML = n === 0 ? "Waiting for players" : n + (n === 1 ? " player" : " players") +
+    `<small>${n === 1 ? "Add one more to start" : n <= 3 ? "Everyone for themselves" : s.sides + " teams"}</small>`;
   const order = seatOrder(s);
   const focusedSeat = lobbyFocus.area === "seats" ? order[lobbyFocus.i] : null;
   const seatRow = (x) => `<div class="seat${x.away ? " away" : ""}${focusedSeat && focusedSeat.id === x.id ? " focus" : ""}">` +
-    `${esc(x.name)}<span class="tag2">${x.kind === "cpu" ? "Computer · " + x.level : x.away ? "away" : "phone"}</span></div>`;
+    `${avatar(x.team < 3 ? x.team : 0, x.name)}<span class="who"><span class="nm">${esc(x.name)}</span>` +
+    `${x.kind === "cpu" ? `<span class="tag2">Computer, ${x.level}</span>` : x.away ? '<span class="tag2">Away</span>' : ""}</span></div>`;
+  const open = n < 12 ? '<div class="seat open">Open seat</div>' : "";
   let html = "";
   if (n <= 3) {
-    html = `<div class="team">${order.map(seatRow).join("") || '<div class="empty-team">Scan the code to join. Up to 12 players.</div>'}</div>`;
+    html = `<div class="team">${order.map(seatRow).join("")}${n === 0 ? '<div class="seat open">Scan the code to join, or add a computer player</div>' : open}</div>`;
   } else {
     for (let t = 0; t < s.sides; t++) {
       const rows = order.filter((x) => x.team === t);
-      html += `<div class="team" style="--tc:${TEAM[t].color}"><h3>${chip(t)}${TEAM[t].name}</h3>${rows.map(seatRow).join("") || '<div class="empty-team">Empty</div>'}</div>`;
+      html += `<div class="team" style="--tc:${TEAM[t].color}"><h3>${chip(t)}${TEAM[t].name}</h3>${rows.map(seatRow).join("")}${open}</div>`;
     }
     const stray = order.filter((x) => x.team >= s.sides);
     if (stray.length) html += `<div class="team"><h3>No team</h3>${stray.map(seatRow).join("")}</div>`;
@@ -151,7 +174,7 @@ function face(card) {
   if (isWild(card) || isSnuff(card)) return `${icon(isWild(card) ? "wild" : "snuff")}<b style="font-size:.55em">${isWild(card) ? "Wild" : "Snuff"}</b>`;
   return `<b>${RANKS[card[0]] || card[0]}</b>${icon(card[1])}`;
 }
-const cardBox = (card, cls) => `<div class="${cls}${isJack(card) ? " jack" : ""}" style="--sc:${SUIT_INK[card[1]]}">${face(card)}</div>`;
+const cardBox = (card, cls) => `<div class="pc ${cls}">${cardFace(card)}</div>`;
 const isJack = (c) => c[0] === "J";
 
 function buildBoard() {
@@ -245,27 +268,28 @@ function renderGame(s) {
   if (!g) return;
   updateBoard(s);
   $("wm2").innerHTML = icon("lantern") + "Five Alight";
-  $("roomcode").innerHTML = demo ? "Demo" : `Rejoin with code <b>${code}</b>`;
+  $("roomcode").innerHTML = demo ? "Demo" : `Rejoin code<b>${code}</b>`;
 
   const turnSeat = g.seats[g.turn];
   const turnId = g.over ? "over" : g.n + ":" + g.turn;
-  let html, tc;
+  let html, tc, ti;
   if (g.over) {
-    tc = g.over.draw ? "var(--gold)" : TEAM[g.over.winner].color;
-    html = g.over.draw ? `<div><div class="who">A draw</div><div class="what">No one could move.</div></div>`
-      : `<div><div class="who">${TEAM[g.over.winner].name} wins</div><div class="what">${winnersText(g)}</div></div>`;
+    tc = g.over.draw ? "#FFC93C" : TEAM[g.over.winner].color;
+    ti = g.over.draw ? "#2A1E00" : TEAM[g.over.winner].ink;
+    html = `<div class="av round">${icon("lantern")}</div>` + (g.over.draw ? `<div class="txt"><div class="who">A draw</div><div class="what">No one could move.</div></div>`
+      : `<div class="txt"><div class="who">${TEAM[g.over.winner].name} wins</div><div class="what">${winnersText(g)}</div></div>`);
   } else {
-    tc = TEAM[turnSeat.team].color;
+    tc = TEAM[turnSeat.team].color; ti = TEAM[turnSeat.team].ink;
     let what;
     if (s.aim) what = (s.aim.cpu ? "Playing " : "Placing ") + cardWords(s.aim.card).replace(/^(Wild|Snuff)$/, "a $1");
     else if (turnSeat.kind === "cpu" || s.standIn.includes(turnSeat.id)) what = "Thinking";
     else if (s.awaySeat) what = "Away, waiting for their phone";
-    else what = "Choosing a card";
-    html = `<div><div class="who">${esc(turnSeat.name)}</div><div class="what">${what}</div></div>` +
-      (s.aim ? cardBox(s.aim.card, "card") : "") + `<div id="clock"></div>`;
+    else what = "Choosing a card on their phone";
+    html = avatar(turnSeat.team, turnSeat.name) + `<div class="txt"><div class="who">${esc(turnSeat.name)}</div><div class="what">${what}</div></div>` +
+      (s.aim ? cardBox(s.aim.card, "big") : "") + `<div id="clock"></div>`;
   }
   const t = $("turn");
-  t.style.setProperty("--tc", tc);
+  t.style.setProperty("--tc", tc); t.style.setProperty("--ti", ti);
   t.innerHTML = html;
   if (turnId !== turnShown) {
     t.classList.remove("slide"); void t.offsetWidth; t.classList.add("slide");
@@ -279,17 +303,17 @@ function renderGame(s) {
   for (let k = 0; k < g.teams; k++) {
     const have = g.lines.filter((l) => l.team === k).length;
     const lamps = Array.from({ length: g.need }, (_, j) => icon("lantern", j < have ? "lit" : "")).join("");
-    sc += `<div class="score">${chip(k)}<span class="nm">${TEAM[k].name}</span><span class="lamps">${lamps}</span></div>`;
+    sc += `<div class="score" style="--tc:${TEAM[k].color}">${chip(k)}<span class="nm">${TEAM[k].name}</span><span class="lamps">${lamps}</span></div>`;
   }
   $("scores").innerHTML = sc;
 
   $("players").innerHTML = g.seats.map((p, i) => {
     const away = p.kind === "phone" && !s.online.includes(p.id);
     const badge = p.kind === "cpu" ? `<span class="badge">${cap(p.level)}</span>` : s.standIn.includes(p.id) ? `<span class="badge">Computer playing</span>` : away ? `<span class="badge away">Away</span>` : "";
-    return `<div class="pl${i === g.turn && !g.over ? " now" : ""}">${chip(p.team)}<span class="nm">${esc(p.name)}</span>${badge}` +
-      `<span class="cnt">${g.hands[i].length} cards</span>${g.tops[i] ? cardBox(g.tops[i], "mini") : '<div class="mini none"></div>'}</div>`;
+    return `<div class="pl${i === g.turn && !g.over ? " now" : ""}">${avatar(p.team, p.name)}<span class="nm">${esc(p.name)}</span>${badge}` +
+      `<span class="cnt">${g.hands[i].length} cards</span>${g.tops[i] ? cardBox(g.tops[i], "mini") : '<div class="pc mini none"></div>'}</div>`;
   }).join("");
-  $("footer").innerHTML = `<span>Draw pile: ${g.deck.length}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win. Back for the menu.</span>`;
+  $("footer").innerHTML = `<span>Draw pile: ${g.deck.length}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win · Back for the menu</span>`;
 }
 
 function sfx(name, team) { if (!demo) play(name, team); }

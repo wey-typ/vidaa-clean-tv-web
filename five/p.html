@@ -3,88 +3,120 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#101433">
+<meta name="theme-color" content="#0F1330">
 <title>Five Alight</title>
 <style>
-  :root { --ink: #FFFFFF; --dim: #C9CCEB; --edge: #2E3570; --card: #FBF6E9; --gold: #FFD24A; --night: #101433; --night2: #1A1F4A; --night3: #262C66; }
+  :root { --night: #0F1330; --table: #171C45; --raise: #212862; --raise2: #2C3478; --paper: #FBF7EC; --ink: #FFFFFF; --dim: #C3C7EA;
+    --gold: #FFC93C; --goldink: #2A1E00; }
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { min-height: 100%; color: var(--ink); background: var(--night);
     font: 400 17px/1.35 -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; -webkit-user-select: none; user-select: none; }
-  body { padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+  body { padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; }
   .ic { width: 1em; height: 1em; fill: currentColor; display: block; }
   .screen { display: none; } .screen.on { display: block; }
-  .wordmark { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 26px; }
+  .wordmark { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 30px; letter-spacing: -.02em; }
   .wordmark .ic { color: var(--gold); }
-  h1 { font-size: 26px; margin: 8px 0 6px; }
-  p.dim, .dim { color: var(--dim); }
-  label { display: block; color: var(--dim); font-size: 15px; margin: 18px 0 6px; }
-  input { width: 100%; font: inherit; font-size: 22px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--edge);
-    background: var(--night2); color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; }
+  h1 { font-size: 28px; margin: 22px 0 6px; letter-spacing: -.01em; }
+  .dim { color: var(--dim); }
+  label { display: block; color: var(--dim); font-size: 15px; font-weight: 600; margin: 20px 0 8px; }
+  input { width: 100%; font: inherit; font-size: 22px; padding: 15px 16px; border-radius: 16px; border: 2px solid var(--raise2);
+    background: var(--table); color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; }
   input:focus { border-color: var(--gold); }
-  #code { text-transform: uppercase; letter-spacing: 10px; font-weight: 700; font-size: 30px; text-align: center; }
-  button { font: inherit; font-weight: 650; font-size: 19px; border: 0; border-radius: 16px; padding: 16px 18px; color: var(--ink);
-    background: var(--night3); border: 1px solid var(--edge); touch-action: manipulation; }
-  button.primary { background: var(--gold); color: #241a03; border-color: var(--gold); }
+  #code { text-transform: uppercase; letter-spacing: 14px; font-weight: 800; font-size: 34px; text-align: center; color: var(--gold); }
+  button { font: inherit; font-weight: 700; font-size: 19px; border: 0; border-radius: 18px; padding: 17px 18px; color: var(--ink);
+    background: var(--raise); touch-action: manipulation; }
+  button.primary { background: var(--gold); color: var(--goldink); }
   button:active { transform: scale(.97); }
-  button:disabled { opacity: .4; }
   .wide { width: 100%; margin-top: 22px; }
-  .err { color: #ffb3a3; margin-top: 14px; min-height: 22px; }
-  #bar { position: sticky; top: 0; z-index: 5; display: none; text-align: center; padding: 8px; margin: -6px -6px 10px; border-radius: 12px;
-    background: var(--gold); color: #241a03; font-weight: 600; font-size: 15px; }
+  .err { color: #FFB3A3; margin-top: 14px; min-height: 22px; }
+  #bar { position: sticky; top: 0; z-index: 5; display: none; text-align: center; padding: 9px; margin: -6px 0 12px; border-radius: 14px;
+    background: var(--gold); color: var(--goldink); font-weight: 700; font-size: 15px; }
   #bar.on { display: block; }
+  .hero { padding: 28px 22px; border-radius: 26px; background: var(--table); margin-bottom: 8px; }
+  .hero p { margin-top: 8px; }
 
-  .chip { display: inline-block; width: 22px; height: 22px; flex: none; vertical-align: middle;
-    background: var(--tc); }
+  .chip { display: inline-block; width: 22px; height: 22px; flex: none; background: var(--tc); }
   .chip.round { border-radius: 50%; }
   .chip.diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
   .chip.hex { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+  .av { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: var(--tc); color: var(--ti); font-weight: 800; font-size: 18px; }
+  .av.round { border-radius: 50%; }
+  .av.diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); font-size: 15px; }
+  .av.hex { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
 
-  .list { margin-top: 14px; display: grid; gap: 8px; }
-  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--night2); font-weight: 600; }
-  .row.me { outline: 2px solid var(--gold); }
-  .row .tag { margin-left: auto; color: var(--dim); font-size: 14px; }
+  .list { margin-top: 16px; display: grid; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--table); font-weight: 700; font-size: 18px; }
+  .row.me { box-shadow: inset 0 0 0 2px var(--gold); }
+  .row .tag { margin-left: auto; color: var(--dim); font-size: 14px; font-weight: 600; }
 
-  /* game */
-  #status { padding: 14px 16px; border-radius: 18px; background: var(--night2); border: 2px solid var(--night3); display: flex; align-items: center; gap: 12px; }
-  #status .big { font-size: 22px; font-weight: 700; }
-  #status .small { font-size: 14px; color: var(--dim); }
-  #status.mine { background: var(--night3); border-color: var(--gold); }
-  #status .chip { width: 30px; height: 30px; }
-  #lamps { margin-left: auto; text-align: right; font-size: 13px; color: var(--dim); }
-  #lamps .l { display: flex; gap: 3px; justify-content: flex-end; margin-top: 3px; }
-  #lamps .ic { width: 18px; height: 18px; color: var(--night3); } #lamps .ic.lit { color: var(--gold); }
-  #hint { margin: 14px 2px 10px; color: var(--dim); font-size: 15px; min-height: 20px; }
-  #hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
-  .card { position: relative; aspect-ratio: 5 / 7; border-radius: 14px; background: var(--card); color: #222; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 6px 16px rgba(0,0,0,.35); border: 3px solid transparent; }
-  .card .cf { color: var(--sc); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .card .cf b { font-size: 34px; font-weight: 800; line-height: 1; } .card .cf .ic { width: 30px; height: 30px; }
-  .card .jack b { font-size: 17px; } .card .jack .ic.big { width: 34px; height: 34px; } .card .jack .ic.tiny { width: 14px; height: 14px; }
-  .card .note { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 600; color: #4A4F70; }
-  .card.dead { opacity: .6; border-color: #D0263E; }
-  .card.dead .note { color: #D0263E; font-weight: 800; }
-  .card.idle { opacity: .8; }
-  .card.sel { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold), 0 8px 22px rgba(255,207,107,.4); }
+  /* ---- status: whose turn ---- */
+  #status { padding: 14px 16px 14px 12px; border-radius: 22px; background: var(--table); display: flex; align-items: center; gap: 12px; }
+  #status.mine { background: var(--tc); color: var(--ti); }
+  #status.mine .av { background: var(--ti); color: var(--tc); }
+  #status .av { width: 46px; height: 46px; font-size: 21px; }
+  #status .big { font-size: 22px; font-weight: 800; line-height: 1.15; }
+  #status .small { font-size: 14px; opacity: .8; font-weight: 600; }
+  #lamps { margin-left: auto; display: flex; gap: 3px; }
+  #lamps .ic { width: 20px; height: 20px; opacity: .3; } #lamps .ic.lit { opacity: 1; }
+  #status:not(.mine) #lamps .ic.lit { color: var(--gold); }
+  #hint { margin: 16px 4px 12px; color: var(--dim); font-size: 15px; min-height: 20px; }
+
+  /* ---- hand: real playing cards ---- */
+  #hand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { position: relative; aspect-ratio: 5 / 7; border-radius: 14px; background: var(--paper); box-shadow: 0 5px 0 rgba(0,0,0,.28); transition: transform .12s; }
+  .card .cf { position: absolute; inset: 0; color: var(--sc); }
+  .card .corner { position: absolute; left: 8px; top: 7px; display: flex; flex-direction: column; align-items: center; }
+  .card .corner b { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+  .card .corner .ic { width: 16px; height: 16px; margin-top: 2px; }
+  .card .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 10px; }
+  .card .mid .ic { width: 46%; height: auto; aspect-ratio: 1; }
+  .card .jack .mid .ic { width: 36%; }
+  .card .mid i { font-style: normal; font-weight: 800; font-size: 17px; margin-top: 2px; }
+  .card .note { position: absolute; bottom: 7px; left: 4px; right: 4px; text-align: center; font-size: 12px; font-weight: 700; color: #5A5E78; }
+  .card.dead { background: #E9E4D8; }
+  .card.dead .mid { opacity: .35; }
+  .card.dead .note { color: #B3261E; }
+  .card.idle { opacity: .78; }
+  .card:active { transform: translateY(-6px); }
   #passbox { display: none; } #passbox.on { display: block; }
 
-  /* controller */
-  #pad { display: none; margin-top: 8px; } #pad.on { display: block; }
-  #padcard { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-  #padcard .card { width: 74px; flex: none; }
-  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 10px; width: min(330px, 86vw); aspect-ratio: 1; margin: 6px auto 16px; }
-  .dpad button { font-size: 34px; padding: 0; border-radius: 22px; background: var(--night3); }
-  .dpad .place { background: var(--gold); color: #241a03; font-size: 20px; border-radius: 50%; }
-  .dpad .x { visibility: hidden; }
-  #over { text-align: center; padding: 34px 10px; }
-  #over .chip { width: 64px; height: 64px; margin-bottom: 10px; }
+  /* ---- controller ---- */
+  #pad { display: none; margin-top: 14px; } #pad.on { display: block; }
+  #padcard { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 22px; background: var(--table); }
+  #padcard .card { width: 70px; flex: none; box-shadow: none; }
+  #padcard .card .corner b { font-size: 18px; } #padcard .card .corner .ic { width: 12px; height: 12px; }
+  #padcard b { font-size: 19px; }
+  .ctrl { margin-top: 16px; padding: 24px 14px 20px; border-radius: 34px; background: var(--table); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dpad { --s: min(64px, 15.5vw); display: grid; grid-template-columns: repeat(3, var(--s)); grid-template-rows: repeat(3, var(--s)); }
+  .dpad button { padding: 0; border-radius: 0; background: var(--raise2); display: flex; align-items: center; justify-content: center; color: var(--dim); }
+  .dpad button svg { width: 42%; height: 42%; fill: currentColor; }
+  .dpad button:active { transform: none; background: var(--gold); color: var(--goldink); }
+  .dpad .up { grid-area: 1 / 2; border-radius: 14px 14px 0 0; }
+  .dpad .down { grid-area: 3 / 2; border-radius: 0 0 14px 14px; }
+  .dpad .left { grid-area: 2 / 1; border-radius: 14px 0 0 14px; }
+  .dpad .right { grid-area: 2 / 3; border-radius: 0 14px 14px 0; }
+  .dpad .hub { grid-area: 2 / 2; background: var(--raise2); display: flex; align-items: center; justify-content: center; }
+  .dpad .hub::after { content: ""; width: 40%; height: 40%; border-radius: 50%; background: var(--raise); }
+  .ab { position: relative; width: 124px; height: 176px; flex: none; }
+  .ab button { position: absolute; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; }
+  .ab .a { right: 0; top: 0; width: 96px; height: 96px; background: var(--gold); color: var(--goldink); font-size: 20px; font-weight: 800; box-shadow: 0 6px 0 #B8860B; }
+  .ab .a:active { transform: translateY(4px); box-shadow: 0 2px 0 #B8860B; }
+  .ab .b { left: 0; bottom: 0; width: 68px; height: 68px; background: var(--raise2); color: var(--ink); font-size: 15px; box-shadow: 0 5px 0 #161B45; }
+  .ab .b:active { transform: translateY(3px); box-shadow: 0 2px 0 #161B45; }
+  .padhint { text-align: center; color: var(--dim); font-size: 14px; margin-top: 12px; }
+
+  #over { text-align: center; padding: 40px 10px; }
+  #over .av { width: 84px; height: 84px; font-size: 40px; margin: 0 auto 14px; }
 </style>
 </head>
 <body>
 <div id="bar"></div>
 
 <section id="join" class="screen">
-  <div class="wordmark"><span class="lamp"></span>Five Alight</div>
-  <p class="dim" style="margin-top:6px">Light five lanterns in a row. Your phone is your hand of cards and your controller.</p>
+  <div class="hero">
+    <div class="wordmark"><span class="lamp"></span>Five Alight</div>
+    <p class="dim">Light five lanterns in a row. Your phone holds your cards and works as your controller.</p>
+  </div>
   <label for="code">Code on the TV</label>
   <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text">
   <label for="name">Your name</label>
@@ -106,16 +138,24 @@
   <div id="status"></div>
   <div id="hint"></div>
   <div id="handwrap"><div id="hand"></div>
-    <div id="passbox"><button id="passbtn" class="wide">No card can be played — pass</button></div>
+    <div id="passbox"><button id="passbtn" class="wide">Pass this turn</button></div>
   </div>
   <div id="pad">
     <div id="padcard"></div>
-    <div class="dpad">
-      <button class="x"></button><button data-d="up" aria-label="Up">▲</button><button class="x"></button>
-      <button data-d="left" aria-label="Left">◀</button><button class="place" id="placebtn">Place</button><button data-d="right" aria-label="Right">▶</button>
-      <button class="x"></button><button data-d="down" aria-label="Down">▼</button><button class="x"></button>
+    <div class="ctrl">
+      <div class="dpad">
+        <button class="up" data-d="up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M12 5l9 13H3z"/></svg></button>
+        <button class="left" data-d="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M5 12l13-9v18z"/></svg></button>
+        <div class="hub"></div>
+        <button class="right" data-d="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M19 12L6 3v18z"/></svg></button>
+        <button class="down" data-d="down" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M12 19L3 6h18z"/></svg></button>
+      </div>
+      <div class="ab">
+        <button class="a" id="placebtn">Place</button>
+        <button class="b" id="backbtn">Back</button>
+      </div>
     </div>
-    <button id="backbtn" class="wide" style="margin-top:0">Back to my cards</button>
+    <div class="padhint">Move the gold light on the TV, then press Place.</div>
   </div>
   <div id="over"></div>
 </section>
