@@ -2,7 +2,10 @@ export const TILES = [
   { id: "youtube", label: "YouTube" },
   { id: "airplay", label: "AirPlay" },
   { id: "browser", label: "Browser" },
+  { id: "five", label: "Five Alight" },
 ];
+
+export const FIVE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/tv.html";
 
 export const KEYS = [
   ["a", "b", "c", "d", "e", "f", "g", "h", "i"],
@@ -36,6 +39,7 @@ function home(s, key) {
   const id = TILES[s.focus].id;
   if (id === "youtube") return { state: s, action: { type: "navigate", url: "https://www.youtube.com/tv" } };
   if (id === "airplay") return { state: { ...s, screen: "airplay" }, action: null };
+  if (id === "five") return { state: s, action: { type: "navigate", url: FIVE_URL } };
   return { state: s, action: { type: "openBrowser" } };
 }
 
