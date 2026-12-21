@@ -1,0 +1,302 @@
+// The game host that runs on the TV: lobby, seats, settings, turns, computer players, away players, timers.
+// No DOM and no network here: messages go out through `send(phoneId, data)`, so the whole protocol runs in tests.
+import * as R from "./rules.js";
+import { chooseMove, applyMove } from "./ai.js";
+import { nearest, step } from "./cursor.js";
+
+export const TEAM_NAMES = ["Amber", "Jade", "Violet"];
+export const LEVELS = ["easy", "normal", "hard"];
+export const MAX_SEATS = 12;
+export const DEFAULT_SETTINGS = { need: "auto", timer: "off", secs: 60, standIn: 20 };
+export const SETTING_CHOICES = {
+  need: ["auto", 1, 2, 3], timer: ["off", "soft", "hard"], secs: [30, 60, 90], standIn: [10, 20, 45, 0],
+};
+const CPU_NAMES = ["Lumen", "Wisp", "Ember", "Moth", "Flint", "Nova", "Pip", "Juno", "Orbit", "Sol", "Kit", "Rook"];
+
+const cleanName = (n) => String(n || "").replace(/[\u0000-\u001f<>&"]/g, "").trim().slice(0, 14) || "Player";
+
+export function createHost(opts) {
+  const send = opts.send;
+  const onChange = opts.onChange || (() => {});
+  const save = opts.save || (() => {});
+  const schedule = opts.schedule || ((fn, ms) => setTimeout(fn, ms));
+  const cancel = opts.cancel || ((t) => clearTimeout(t));
+  const now = opts.now || (() => Date.now());
+  const rng = opts.rng || Math.random;
+  const cpuDelay = opts.cpuDelay ?? 1500;
+  const aimShow = opts.aimShow ?? 900;
+  const saved = opts.saved || {};
+
+  let seats = saved.seats || [];          // lobby seats: {id, name, kind, level, team}
+  let settings = { ...DEFAULT_SETTINGS, ...(saved.settings || {}) };
+  let teamsPref = saved.teamsPref || 2;
+  let game = saved.game || null;
+  let screen = game ? (game.over ? "over" : "game") : "lobby";
+  let standIn = new Set(saved.standIn || []);
+  const kicked = new Set(saved.kicked || []);
+  let aim = null;                          // {card, cell, targets, cpu}
+  let cursorHome = 44;
+  const online = new Set();
+  let message = null;
+  let timers = { cpu: null, away: null, clock: null };
+  let turnKey = null, awayPrompt = false, deadline = null, deadlineN = null, oneTurn = false;
+
+  const seatIndex = (id) => (game ? game.seats.findIndex((s) => s.id === id) : -1);
+  const current = () => (game && !game.over ? game.seats[game.turn] : null);
+  const isAway = (s) => s.kind === "phone" && !online.has(s.id);
+  const byComputer = (s) => s.kind === "cpu" || standIn.has(s.id) || oneTurn;
+
+  function sides() {
+    const n = seats.length;
+    if (n <= 3) return Math.max(n, 2);
+    const opts2 = R.teamOptions(n);
+    return opts2.includes(teamsPref) ? teamsPref : opts2[0] || teamsPref;
+  }
+
+  function teamCounts(t = sides()) {
+    const c = Array(t).fill(0);
+    for (const s of seats) if (s.team < t) c[s.team]++;
+    return c;
+  }
+
+  function balancedTeam() {
+    const c = teamCounts(teamsPref === 3 ? 3 : 2);
+    return c.indexOf(Math.min(...c));
+  }
+
+  // ---- outgoing ----
+  function stateFor(id) {
+    const lobby = {
+      seats: seats.map((s) => ({ name: s.name, kind: s.kind, level: s.level || null, team: s.team, away: isAway(s), me: s.id === id })),
+      sides: sides(), settings,
+    };
+    const out = { t: "state", screen, lobby, teamNames: TEAM_NAMES, seated: seats.some((s) => s.id === id), kicked: kicked.has(id) };
+    if (game) {
+      const pub = R.publicView(game);
+      pub.seats.forEach((p, i) => { p.away = isAway(game.seats[i]); p.me = game.seats[i].id === id; p.stand = standIn.has(game.seats[i].id); });
+      pub.aim = aim ? { card: aim.card } : null;
+      pub.deadline = deadline ? Math.max(0, deadline - now()) : null;
+      pub.awayPrompt = awayPrompt;
+      out.pub = pub;
+      const i = seatIndex(id);
+      if (i >= 0) {
+        out.me = { ...R.privateView(game, i), myTurn: !game.over && game.turn === i && !byComputer(game.seats[i]),
+          team: game.seats[i].team, plays: R.legalPlays(game, i).length, aiming: !!(aim && !aim.cpu && game.turn === i) };
+      }
+    }
+    return out;
+  }
+
+  function broadcast() {
+    for (const id of online) send(id, stateFor(id));
+  }
+
+  function changed() {
+    save({ seats, settings, teamsPref, game, standIn: [...standIn], kicked: [...kicked] });
+    scheduleTurn();
+    broadcast();
+    onChange();
+  }
+
+  // ---- turn engine ----
+  function clearTimers() {
+    for (const k of Object.keys(timers)) if (timers[k]) { cancel(timers[k]); timers[k] = null; }
+  }
+
+  function scheduleTurn() {
+    if (!game || game.over) {
+      if (game && game.over) screen = "over";
+      clearTimers(); turnKey = null; awayPrompt = false; deadline = null;
+      return;
+    }
+    const s = current();
+    const key = [game.n, game.turn, byComputer(s), isAway(s)].join("|");
+    if (key === turnKey) return;
+    turnKey = key;
+    clearTimers();
+    awayPrompt = false;
+    if (byComputer(s)) { timers.cpu = schedule(cpuStep, cpuDelay); deadline = null; return; }
+    if (isAway(s)) {
+      deadline = null;
+      if (settings.standIn) timers.away = schedule(() => { awayPrompt = true; broadcast(); onChange(); }, settings.standIn * 1000);
+      return;
+    }
+    if (settings.timer !== "off") {
+      if (deadlineN !== game.n || !deadline) { deadline = now() + settings.secs * 1000; deadlineN = game.n; }
+      timers.clock = schedule(onClock, Math.max(0, deadline - now()));
+    } else deadline = null;
+  }
+
+  function onClock() {
+    timers.clock = null;
+    if (!game || game.over || settings.timer !== "hard") return;
+    aim = null;
+    oneTurn = true; // the computer plays this one turn
+    turnKey = null;
+    changed();
+  }
+
+  function cpuStep() {
+    timers.cpu = null;
+    if (!game || game.over) return;
+    const s = current(), seat = game.turn, n = game.n;
+    const level = s.kind === "cpu" ? s.level || "normal" : oneTurn && settings.timer === "hard" ? "easy" : "normal";
+    const move = chooseMove(game, seat, level, rng);
+    if (move.type !== "play") { doMove(seat, move); return; }
+    aim = { card: move.card, cell: move.cell, targets: [move.cell], cpu: true };
+    broadcast(); onChange();
+    timers.cpu = schedule(() => { timers.cpu = null; if (game && game.n === n) doMove(seat, move); }, aimShow);
+  }
+
+  function doMove(seat, move) {
+    try {
+      game = applyMove(game, seat, move, rng);
+    } catch (e) {
+      const s = game.seats[seat];
+      if (s.kind === "phone") send(s.id, { t: "oops", code: e.message });
+      return false;
+    }
+    if (move.type === "play") cursorHome = move.cell;
+    if (move.type !== "swap") { aim = null; oneTurn = false; }
+    turnKey = null; // same turn after a swap, but the next step still needs scheduling
+    changed();
+    return true;
+  }
+
+  // ---- incoming from the relay ----
+  function onRelay(m) {
+    if (m.type === "join") { online.add(m.from); if (seatIndex(m.from) >= 0 || seats.some((s) => s.id === m.from)) changed(); return; }
+    if (m.type === "leave") { online.delete(m.from); if (aim && !aim.cpu && current() && current().id === m.from) aim = null; changed(); return; }
+    if (m.type === "msg" && m.data && typeof m.data === "object") onPhone(m.from, m.data);
+  }
+
+  function seatPhone(id, name) {
+    if (seats.some((s) => s.id === id) || screen !== "lobby" || seats.length >= MAX_SEATS) return;
+    seats.push({ id, name, kind: "phone", team: balancedTeam() });
+  }
+
+  function onPhone(id, d) {
+    online.add(id);
+    if (d.t === "hello") {
+      const name = cleanName(d.name);
+      standIn.delete(id);
+      const lobbySeat = seats.find((s) => s.id === id);
+      if (lobbySeat) lobbySeat.name = name;
+      if (game) { const i = seatIndex(id); if (i >= 0) game.seats[i].name = name; }
+      if (!lobbySeat && !kicked.has(id)) seatPhone(id, name);
+      changed();
+      return;
+    }
+    if (d.t === "sit") { kicked.delete(id); seatPhone(id, cleanName(d.name)); changed(); return; }
+    if (d.t === "quit" && screen === "lobby") { removeSeat(id); return; }
+    if (!game || game.over) return;
+    const i = seatIndex(id);
+    if (i < 0 || game.turn !== i || byComputer(game.seats[i])) return;
+    if (d.n !== undefined && d.n !== game.n) return; // stale
+    if (d.t === "pick") {
+      if (!game.hands[i].includes(d.card)) return;
+      const targets = R.targets(game, d.card, game.seats[i].team);
+      if (!targets.length) { send(id, { t: "oops", code: "no-squares" }); return; }
+      aim = { card: d.card, targets, cell: nearest(targets, cursorHome) };
+      changed();
+    } else if (d.t === "dir" && aim && !aim.cpu) {
+      aim.cell = step(aim.targets, aim.cell, d.d);
+      cursorHome = aim.cell;
+      broadcast(); onChange();
+    } else if (d.t === "back" && aim && !aim.cpu) {
+      aim = null; changed();
+    } else if (d.t === "place" && aim && !aim.cpu) {
+      doMove(i, { type: "play", card: aim.card, cell: aim.cell });
+    } else if (d.t === "dead") {
+      doMove(i, { type: "swap", card: d.card });
+    } else if (d.t === "pass") {
+      doMove(i, { type: "pass" });
+    }
+  }
+
+  // ---- lobby actions (TV remote) ----
+  function addCpu() {
+    if (seats.length >= MAX_SEATS) return false;
+    const used = new Set(seats.map((s) => s.name));
+    const name = CPU_NAMES.find((n) => !used.has(n)) || "Lantern";
+    seats.push({ id: "cpu-" + name.toLowerCase(), name, kind: "cpu", level: "normal", team: balancedTeam() });
+    message = null; changed(); return true;
+  }
+  function removeSeat(id) {
+    const s = seats.find((x) => x.id === id);
+    if (!s) return;
+    seats = seats.filter((x) => x.id !== id);
+    if (s.kind === "phone") kicked.add(id);
+    changed();
+  }
+  function setTeam(id, team) { const s = seats.find((x) => x.id === id); if (s) { s.team = ((team % 3) + 3) % 3; changed(); } }
+  function cycleTeam(id, dir) {
+    const s = seats.find((x) => x.id === id); if (!s) return;
+    const t = sides(); s.team = (((s.team + dir) % t) + t) % t; changed();
+  }
+  function setLevel(id, level) { const s = seats.find((x) => x.id === id); if (s && LEVELS.includes(level)) { s.level = level; changed(); } }
+  function setTeams(n) { teamsPref = n === 3 ? 3 : 2; autoTeams(); }
+  function autoTeams() {
+    const t = sides();
+    seats.forEach((s, i) => (s.team = i % t));
+    changed();
+  }
+  function setSetting(k, v) { if (SETTING_CHOICES[k] && SETTING_CHOICES[k].includes(v)) { settings = { ...settings, [k]: v }; changed(); } }
+
+  function startProblem() {
+    const n = seats.length;
+    if (n < 2) return "Need at least 2 players. Join with a phone or add a computer.";
+    if (!R.teamOptions(n).length) return n + " seats can't be split evenly. Use 2, 3, 4, 6, 8, 9, 10 or 12.";
+    if (n <= 3) return null;
+    const t = sides(), per = n / t, c = teamCounts(t);
+    if (seats.some((s) => s.team >= t) || c.some((x) => x !== per)) {
+      return "Teams must be even: " + c.map((x, i) => TEAM_NAMES[i] + " " + x).join(" · ") + ". Press Auto teams.";
+    }
+    return null;
+  }
+
+  function start() {
+    const problem = startProblem();
+    if (problem) { message = problem; onChange(); return false; }
+    const t = sides();
+    const st = seats.map((s, i) => ({ ...s, team: seats.length <= 3 ? i : s.team }));
+    game = R.newGame({ seats: st, teams: t, need: settings.need === "auto" ? null : settings.need }, rng);
+    screen = "game"; aim = null; message = null; turnKey = null; oneTurn = false; cursorHome = 44;
+    changed();
+    return true;
+  }
+
+  function playAgain() {
+    if (!game) return;
+    const st = game.seats.map((s) => seats.find((x) => x.id === s.id) ? { ...s, ...seats.find((x) => x.id === s.id), team: s.team } : s);
+    game = R.newGame({ seats: st, teams: game.teams, need: settings.need === "auto" ? null : settings.need }, rng);
+    screen = "game"; aim = null; turnKey = null; oneTurn = false;
+    changed();
+  }
+
+  function toLobby() { game = null; screen = "lobby"; aim = null; clearTimers(); turnKey = null; changed(); }
+
+  // Away player's turn: "wait" | "turn" (computer plays this turn) | "until" (computer plays until they're back).
+  function awayChoice(choice) {
+    const s = current(); if (!s) return;
+    awayPrompt = false;
+    if (choice === "until") standIn.add(s.id);
+    else if (choice === "turn") oneTurn = true;
+    turnKey = null;
+    changed();
+  }
+
+  function snapshot() {
+    return {
+      screen, seats: seats.map((s) => ({ ...s, away: isAway(s) })), settings, teamsPref, sides: sides(), message,
+      game, aim, awayPrompt, deadline, online: [...online], standIn: [...standIn],
+      awaySeat: current() && isAway(current()) ? current() : null, problem: screen === "lobby" ? startProblem() : null,
+    };
+  }
+
+  // After a reload the saved game resumes; phones reconnect on their own.
+  if (game) scheduleTurn();
+
+  return { onRelay, snapshot, addCpu, removeSeat, setTeam, cycleTeam, setLevel, setTeams, autoTeams, setSetting, start, playAgain,
+    toLobby, awayChoice, stateFor, broadcast };
+}
