@@ -150,6 +150,7 @@
   .pl .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pl .badge { font-size: 21px; font-weight: 700; padding: 4px 14px; border-radius: 12px; background: var(--raise); color: var(--dim); }
   .pl .badge.away { background: #6B1E2A; color: #FFD0D0; }
+  .pl .badge.draw { background: var(--gold); color: var(--goldink); }
   .pl .cnt { font-size: 23px; font-weight: 400; color: var(--dim); width: 100px; text-align: right; }
   #footer { display: flex; justify-content: space-between; color: var(--dim); font-size: 24px; }
 
@@ -163,6 +164,9 @@
   .panel p { color: var(--dim); margin-bottom: 30px; }
   .opt { display: flex; justify-content: space-between; align-items: center; padding: 20px 28px; border-radius: 18px; margin-bottom: 12px; background: var(--raise); font-size: 32px; font-weight: 700; }
   .opt.focus { background: var(--gold); color: var(--goldink); outline: none; }
+  .panel.compact { padding: 40px 64px 34px; } .panel.compact h1 { font-size: 52px; }
+  .panel.compact .opt { padding: 14px 28px; margin-bottom: 10px; font-size: 30px; }
+  .opt .val { white-space: nowrap; margin-left: 24px; }
   .opt .val::before { content: "◀  "; opacity: .55; } .opt .val::after { content: "  ▶"; opacity: .55; }
   .panel .hint { margin-top: 22px; color: var(--dim); font-size: 24px; }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
@@ -191,7 +195,7 @@
   </div>
   <div id="msg"></div>
   <div id="btns"></div>
-  <div class="hint"><span class="fortv">Arrows to move. On a player, ◀ ▶ changes team. OK to choose, Back for Home.</span><span class="forlaptop">Click to choose, or use the arrow keys and Enter. On a player, ◀ ▶ changes team. F for full screen, Esc to leave.</span></div>
+  <div class="hint"><span class="fortv">Arrows to move. On a player, ◀ ▶ changes team. OK to choose, Back for Home. Phones can steer this too.</span><span class="forlaptop">Click to choose, or use the arrow keys and Enter. On a player, ◀ ▶ changes team. F for full screen, Esc to leave. Phones can steer this too.</span></div>
 </section>
 
 <section id="game" class="screen">

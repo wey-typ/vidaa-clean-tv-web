@@ -1,5 +1,5 @@
 // Five Alight — TV page. The TV runs the game (host.js); this file draws it and handles the remote.
-import { BOARD } from "./board.js";
+import { layoutOf } from "./board.js";
 import { CORNERS } from "./rules.js";
 import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
 import { connect, randomCode } from "./net.js";
@@ -37,6 +37,8 @@ const host = createHost({
   onChange: queueRender,
   saved,
   cpuDelay: demo ? 0 : 1500, aimShow: demo ? 0 : 900,
+  // A seated phone can work the lobby, settings and menus like the remote.
+  onKey: (k) => { unlock(); press(k, true); },
   // Demo mode (?demo=game&moves=40) fast-forwards computer turns and stops after a number of moves.
   schedule: (fn, ms) => setTimeout(() => {
     const g = demo && host.snapshot().game;
@@ -96,6 +98,10 @@ function render() {
   seatsSeen = s.seats.length;
   if (s.screen === "lobby" && cells) { cells = null; turnShown = null; }
   if (s.game && shown.n !== null && s.game.n < shown.n) { cells = null; turnShown = null; } // a new game
+  if (s.game && cells && builtBoard !== (s.game.board || "lantern")) cells = null;
+  // Menus that belong to a screen we've left (a phone pressed Play again, or ended the game).
+  if (menu && menu.kind === "over" && s.screen !== "over") menu = null;
+  if (menu && (menu.kind === "leave" || menu.kind === "peek") && s.screen === "lobby") menu = null;
   $("lobby").classList.toggle("on", s.screen === "lobby");
   $("game").classList.toggle("on", s.screen !== "lobby");
   if (s.screen === "lobby") renderLobby(s); else renderGame(s);
@@ -169,7 +175,7 @@ const STEP = 97;
 const center = (cell) => [(cell % 10) * STEP + 45.5, Math.floor(cell / 10) * STEP + 45.5];
 const SUIT_INK = SUIT_COLOR;
 const RANKS = { T: "10" };
-let cells = null, cursorEl = null;
+let cells = null, cursorEl = null, builtBoard = null;
 let shown = { chips: null, locked: null, legal: new Set(), spots: new Set(), lines: 0, aimCell: null, aiming: false, n: null, turnSeat: null, overSeen: false };
 
 // The face of a card as rank + suit (or Wild / Snuff), coloured by suit ink.
@@ -180,8 +186,10 @@ function face(card) {
 const cardBox = (card, cls) => `<div class="pc ${cls}">${cardFace(card)}</div>`;
 const isJack = (c) => c[0] === "J";
 
-function buildBoard() {
+function buildBoard(name) {
   const b = $("board");
+  const BOARD = layoutOf(name);
+  builtBoard = name;
   let html = "";
   for (let i = 0; i < 100; i++) {
     const pos = `left:${(i % 10) * STEP}px;top:${Math.floor(i / 10) * STEP}px`;
@@ -212,7 +220,7 @@ function setSquare(i, team) {
 
 function updateBoard(s) {
   const g = s.game;
-  if (!cells) buildBoard();
+  if (!cells) buildBoard(g.board || "lantern");
   const fresh = shown.n !== null && g.n !== shown.n;
   // Chips: only squares whose owner changed.
   for (let i = 0; i < 100; i++) {
@@ -317,11 +325,12 @@ function renderGame(s) {
 
   $("players").innerHTML = g.seats.map((p, i) => {
     const away = p.kind === "phone" && !s.online.includes(p.id);
-    const badge = p.kind === "cpu" ? `<span class="badge">${cap(p.level)}</span>` : s.standIn.includes(p.id) ? `<span class="badge">Computer playing</span>` : away ? `<span class="badge away">Away</span>` : "";
+    const owes = g.manualDraw && g.owed && g.owed.includes(i) && !g.over;
+    const badge = owes ? `<span class="badge draw">Hasn't drawn</span>` : p.kind === "cpu" ? `<span class="badge">${cap(p.level)}</span>` : s.standIn.includes(p.id) ? `<span class="badge">Computer playing</span>` : away ? `<span class="badge away">Away</span>` : "";
     return `<div class="pl${i === g.turn && !g.over ? " now" : ""}">${avatar(p.team, p.name)}<span class="nm">${esc(p.name)}</span>${badge}` +
       `<span class="cnt">${g.hands[i].length} cards</span>${g.tops[i] ? cardBox(g.tops[i], "mini") : '<div class="pc mini none"></div>'}</div>`;
   }).join("");
-  $("footer").innerHTML = `<span>Draw pile: ${g.deck.length}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win · ${laptop ? "Click or Esc" : "Back"} for the menu</span>`;
+  $("footer").innerHTML = `<span>Draw pile: ${g.deck.length}${g.manualDraw ? " · Manual draw" : ""}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win · ${laptop ? "Click or Esc" : "Back"} for the menu</span>`;
 }
 
 function sfx(name, team) { if (!demo) play(name, team); }
@@ -344,6 +353,7 @@ setInterval(updateClock, 500);
 
 // ---------- menus (overlays) ----------
 function renderMenu() {
+  host.setTvMenu(menu ? menu.kind : null); // phones show their pad as a remote while a menu is open
   const o = $("overlay");
   if (!menu) { o.classList.remove("on"); o.innerHTML = ""; return; }
   o.classList.add("on");
@@ -367,21 +377,26 @@ function openSeatMenu(seat) {
 
 const cap = (x) => String(x).charAt(0).toUpperCase() + String(x).slice(1);
 const SETTING_LABELS = {
-  need: (v) => (v === "auto" ? "Auto (2 for two sides, 1 for three)" : v),
+  need: (v) => (v === "auto" ? "Auto" : v),
   timer: (v) => ({ off: "Off", soft: "Soft (just a countdown)", hard: "Hard (computer plays at zero)" })[v],
   secs: (v) => v + " seconds",
   standIn: (v) => (v ? "After " + v + " seconds" : "Never"),
   sound: (v) => (v === "on" ? "On" : "Off"),
   music: (v) => (v === "on" ? "On" : "Off"),
+  draw: (v) => (v === "manual" ? "Manual" : "Automatic"),
+  board: (v) => (v === "ordered" ? "Ordered" : "Lantern"),
 };
 
 function openSettings() {
   const row = (k, label) => ({ label, value: () => SETTING_LABELS[k](host.snapshot().settings[k]),
     change: (d) => { const ch = SETTING_CHOICES[k], cur = ch.indexOf(host.snapshot().settings[k]); host.setSetting(k, ch[(cur + d + ch.length) % ch.length]); } });
+  // Draw and Board shape the game itself, so they change only in the lobby.
+  const lobby = host.snapshot().screen === "lobby";
   menu = { kind: "settings", title: "Game settings", items: [
-    row("need", "Lines to win"), row("timer", "Turn timer"), row("secs", "Timer length"), row("standIn", "Offer computer for away players"), row("sound", "Sound effects"), row("music", "Music"),
+    row("need", "Lines to win"), ...(lobby ? [row("board", "Board"), row("draw", "Drawing cards")] : []),
+    row("timer", "Turn timer"), row("secs", "Timer length"), row("standIn", "Computer for away players"), row("sound", "Sound effects"), row("music", "Music"),
     { label: "Done", act: () => (menu = null) },
-  ], i: 0, hint: "◀ ▶ to change · Back when done" };
+  ], i: 0, cls: "compact", hint: "◀ ▶ to change · Back when done" };
 }
 
 function openAwayMenu(s) {
@@ -402,7 +417,7 @@ function openOverMenu(s) {
       { label: "Play again", act: () => { menu = null; host.playAgain(); } },
       { label: "Look at the board", act: () => { menu = { kind: "peek", title: "", items: [], i: 0 }; } },
       { label: "Back to the lobby", act: () => { menu = null; host.toLobby(); } },
-      { label: "Leave to Home", act: () => (location.href = HOME_URL) },
+      { label: "Leave to Home", home: true, act: () => (location.href = HOME_URL) },
     ], i: 0, hint: "Up / Down to choose · OK to select" };
 }
 
@@ -411,13 +426,17 @@ function openLeaveMenu() {
     { label: "Keep playing", act: () => (menu = null) },
     { label: "Game settings", act: () => openSettings() },
     { label: "End this game (back to the lobby)", act: () => { menu = null; host.toLobby(); } },
-    { label: "Leave to Home", act: () => (location.href = HOME_URL) },
+    { label: "Leave to Home", home: true, act: () => (location.href = HOME_URL) },
   ], i: 0 };
 }
 
 // ---------- remote ----------
-function press(key) {
+// fromPhone: a key from a phone used as a remote. Phones can't take the TV away from the game (Home stays remote-only).
+function press(key, fromPhone) {
   const s = host.snapshot();
+  const it0 = menu && menu.items[menu.i];
+  if (fromPhone && key === "ok" && it0 && it0.home) { sfx("nope"); return; }
+  if (fromPhone && key === "back" && !menu && s.screen === "lobby") { sfx("nope"); return; }
   sfx(key === "ok" ? "select" : key === "back" ? "back" : "move");
   if (menu && menu.kind === "peek") { menu = null; render(); return; }
   if (menu) {
@@ -509,6 +528,8 @@ if (laptop) {
 // ---------- start ----------
 if (demo) {
   for (let i = 0; i < Number(params.get("seats") || 4); i++) host.addCpu();
+  if (params.get("board")) host.setSetting("board", params.get("board"));
+  if (params.get("draw")) host.setSetting("draw", params.get("draw"));
   if (demo === "game" || demo === "over") {
     host.start();
   }

@@ -12,3 +12,24 @@ export const BOARD = [
   "7S", "6C", "7H", "2D", "4C", "6D", "6H", "7C", "8C", "3S",
   null, "5C", "6S", "8H", "9C", "KS", "QH", "TS", "QC", null,
 ];
+
+// "Ordered" layout, our own design, easy to scan. The board is two halves that read the same way: a snake through
+// hearts, spades, diamonds and clubs, each A 2 3 … 10 Q K, left to right on one row and right to left on the next.
+// The top half starts beside the top-left lantern; the bottom half starts at the left edge of row 6 and ends beside
+// the bottom-right lantern. So each card appears once in each half, at least three rows from its twin.
+export const ORDERED = [
+  null, "AH", "2H", "3H", "4H", "5H", "6H", "7H", "8H", null,
+  "6S", "5S", "4S", "3S", "2S", "AS", "KH", "QH", "TH", "9H",
+  "7S", "8S", "9S", "TS", "QS", "KS", "AD", "2D", "3D", "4D",
+  "2C", "AC", "KD", "QD", "TD", "9D", "8D", "7D", "6D", "5D",
+  "3C", "4C", "5C", "6C", "7C", "8C", "9C", "TC", "QC", "KC",
+  "AH", "2H", "3H", "4H", "5H", "6H", "7H", "8H", "9H", "TH",
+  "8S", "7S", "6S", "5S", "4S", "3S", "2S", "AS", "KH", "QH",
+  "9S", "TS", "QS", "KS", "AD", "2D", "3D", "4D", "5D", "6D",
+  "4C", "3C", "2C", "AC", "KD", "QD", "TD", "9D", "8D", "7D",
+  null, "5C", "6C", "7C", "8C", "9C", "TC", "QC", "KC", null,
+];
+
+// The layouts a game can use, by the name kept in the game state (state.board).
+export const LAYOUTS = { lantern: BOARD, ordered: ORDERED };
+export const layoutOf = (name) => LAYOUTS[name] || BOARD;

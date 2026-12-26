@@ -82,7 +82,11 @@
   /* ---- controller, always under the hand; it wakes up while a card is being placed ---- */
   #pad { display: none; margin-top: 16px; } #pad.on { display: block; }
   .ctrl { padding: 18px 14px; border-radius: 30px; background: var(--table); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  #pad:not(.live) .ctrl { opacity: .45; }
+  #pad:not(.live) .dpad, #pad:not(.live) .a, #pad:not(.live):not(.menu) .b { opacity: .45; }
+  #padlabel { display: none; margin: 0 6px 8px; font-size: 14px; color: var(--dim); } #padlabel:not(:empty) { display: block; }
+  #drawbtn { display: none; margin: 0 0 12px; } #drawbtn.on { display: block; animation: nudge 1.4s ease-in-out infinite; }
+  @keyframes nudge { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { #drawbtn.on { animation: none; } }
   .dpad { --s: min(60px, 15vw); display: grid; grid-template-columns: repeat(3, var(--s)); grid-template-rows: repeat(3, var(--s)); }
   .dpad button { padding: 0; border-radius: 0; background: var(--raise2); display: flex; align-items: center; justify-content: center; color: var(--dim); }
   .dpad button svg { width: 42%; height: 42%; fill: currentColor; }
@@ -207,10 +211,16 @@
   <div id="pstrip"></div>
   <div id="boardwrap"><div id="pboard"></div></div>
   <div id="hint"></div>
-  <div id="handwrap"><div id="hand"></div>
+  <div id="handwrap"><button id="drawbtn" class="primary wide">Draw a card</button><div id="hand"></div>
     <div id="passbox"><button id="passbtn" class="wide">Pass this turn</button></div>
   </div>
+  <div id="over"></div>
+  <div id="hostbox"></div>
+</section>
+
+<!-- The controller: places a card on the TV, and works as a remote for the TV lobby and menus. -->
   <div id="pad">
+    <div id="padlabel"></div>
     <div class="ctrl">
       <div class="dpad">
         <button class="up" data-d="up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M12 5l9 13H3z"/></svg></button>
@@ -225,9 +235,7 @@
       </div>
     </div>
   </div>
-  <div id="over"></div>
-  <div id="hostbox"></div>
-</section>
+
 
 <script type="module" src="phone.js"></script>
 </body>

@@ -1,11 +1,12 @@
 // The board drawn on a phone, for games played on phones only. Built once; each update only changes classes.
-import { BOARD } from "./board.js";
+import { layoutOf } from "./board.js";
 import { CORNERS } from "./rules.js";
 import { SUIT_COLOR, icon } from "./look.js";
 
 const RANK = { T: "10" };
 
-export function createBoard(el, onTap) {
+export function createBoard(el, onTap, layout = "lantern") {
+  const BOARD = layoutOf(layout);
   let html = "";
   for (let i = 0; i < 100; i++) {
     if (CORNERS.includes(i)) html += `<div class="bc free" data-cell="${i}">${icon("lantern")}</div>`;

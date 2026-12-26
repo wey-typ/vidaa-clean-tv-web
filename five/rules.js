@@ -1,6 +1,6 @@
 // Five Alight game rules. Pure functions over a plain JSON state; no DOM, no network.
 // Cards are "<rank><suit>": ranks A23456789TJQK, suits S H D C. Teams are numbers 0..teams-1.
-import { BOARD } from "./board.js";
+import { layoutOf } from "./board.js";
 
 export const CORNERS = [0, 9, 90, 99];
 export const isCorner = (cell) => CORNERS.includes(cell);
@@ -8,9 +8,16 @@ export const isWild = (card) => card === "JD" || card === "JC";   // two-eyed: p
 export const isSnuff = (card) => card === "JH" || card === "JS";  // one-eyed: remove a chip
 export const isJack = (card) => card[0] === "J";
 
+// Where each card sits, per layout. Everything reads the layout named in the game state (state.board).
 const WHERE = {};
-BOARD.forEach((c, i) => c && (WHERE[c] = WHERE[c] || []).push(i));
-export const cellsFor = (card) => WHERE[card] || [];
+function whereIn(name) {
+  const key = name === "ordered" ? "ordered" : "lantern";
+  if (!WHERE[key]) { const w = {}; layoutOf(key).forEach((c, i) => c && (w[c] = w[c] || []).push(i)); WHERE[key] = w; }
+  return WHERE[key];
+}
+export const boardOf = (state) => layoutOf(state && state.board);
+export const cellsFor = (card, state) => whereIn(state && state.board)[card] || [];
+const ALL = Array.from({ length: 100 }, (_, i) => i);
 
 const HAND = { 2: 7, 3: 6, 4: 6, 6: 5, 8: 4, 9: 4, 10: 3, 12: 3 };
 export const handSize = (seats) => HAND[seats] || null;
@@ -45,7 +52,7 @@ export function shuffle(arr, rng = Math.random) {
 export const defaultNeed = (teams) => (teams === 2 ? 2 : 1);
 
 // seats: [{id, name, kind: "phone"|"cpu", level, team}]; need: lines to win (null = default).
-export function newGame({ seats, teams, need = null }, rng = Math.random) {
+export function newGame({ seats, teams, need = null, board = "lantern", manualDraw = false }, rng = Math.random) {
   if (!teamOptions(seats.length).includes(teams)) throw new Error("bad-seats");
   const per = seats.length / teams;
   for (let t = 0; t < teams; t++) if (seats.filter((s) => s.team === t).length !== per) throw new Error("uneven-teams");
@@ -55,7 +62,8 @@ export function newGame({ seats, teams, need = null }, rng = Math.random) {
   const hands = ordered.map(() => []);
   for (let k = 0; k < size; k++) for (let i = 0; i < ordered.length; i++) hands[i].push(deck.pop());
   return {
-    v: 1, seats: ordered, teams, need: need || defaultNeed(teams),
+    v: 1, seats: ordered, teams, need: need || defaultNeed(teams), board: board === "ordered" ? "ordered" : "lantern",
+    manualDraw: !!manualDraw, owed: [],
     chips: Array(100).fill(-1), lines: [], deck, discard: [], tops: ordered.map(() => null),
     hands, turn: 0, n: 1, swapped: false, passes: 0, over: null, last: null,
   };
@@ -71,15 +79,15 @@ export function lockedCells(state) {
 
 // Cells where this card may be played by this team.
 export function targets(state, card, team) {
-  if (isWild(card)) return BOARD.map((_, i) => i).filter((i) => !isCorner(i) && state.chips[i] === -1);
+  if (isWild(card)) return ALL.filter((i) => !isCorner(i) && state.chips[i] === -1);
   if (isSnuff(card)) {
     const locked = lockedCells(state);
-    return BOARD.map((_, i) => i).filter((i) => state.chips[i] !== -1 && state.chips[i] !== team && !locked.has(i));
+    return ALL.filter((i) => state.chips[i] !== -1 && state.chips[i] !== team && !locked.has(i));
   }
-  return cellsFor(card).filter((i) => state.chips[i] === -1);
+  return cellsFor(card, state).filter((i) => state.chips[i] === -1);
 }
 
-export const isDead = (state, card) => !isJack(card) && cellsFor(card).length > 0 && targets(state, card, -2).length === 0;
+export const isDead = (state, card) => !isJack(card) && cellsFor(card, state).length > 0 && targets(state, card, -2).length === 0;
 
 export function legalPlays(state, seat) {
   const team = teamOf(state, seat), out = [], seen = new Set();
@@ -141,6 +149,28 @@ function advance(state) {
   state.turn = (state.turn + 1) % state.seats.length;
   state.n += 1;
   state.swapped = false;
+  // Manual draw: someone who lost every card to forgotten draws may draw one at the start of their turn.
+  const owed = state.owed || (state.owed = []);
+  if (state.manualDraw && state.hands[state.turn].length === 0 && !owed.includes(state.turn)) owed.push(state.turn);
+}
+
+// Manual draw. After placing or removing a chip a person draws by hand, any time until a player whose draw
+// opened later draws theirs (usually the next player). state.owed lists seats with an open draw, oldest first.
+// A draw closes the drawer's own window and every older one: those players lose that card for good.
+function takeDraw(state, seat, rng) {
+  const owed = state.owed || [];
+  const k = owed.indexOf(seat);
+  state.owed = owed.slice(k + 1);
+  drawInto(state, seat, rng);
+}
+
+export const canDraw = (state, seat) => !state.over && !!state.owed && state.owed.includes(seat);
+
+export function draw(state, seat, rng = Math.random) {
+  if (!canDraw(state, seat)) fail("no-draw");
+  const s = clone(state);
+  takeDraw(s, seat, rng); // s.last stays the last move on the board
+  return s;
 }
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -185,7 +215,10 @@ export function play(state, seat, card, cell, rng = Math.random) {
     s.over = { winner: team };
     return s;
   }
-  drawInto(s, seat, rng);
+  // Computer players always draw straight away (which also closes older open draws, as anyone's draw does).
+  if (s.manualDraw && s.seats[seat].kind !== "cpu") { s.owed = (s.owed || []).filter((x) => x !== seat).concat(seat); }
+  else if (s.manualDraw) { s.owed = (s.owed || []).filter((x) => x !== seat).concat(seat); takeDraw(s, seat, rng); }
+  else drawInto(s, seat, rng);
   advance(s);
   return s;
 }
@@ -206,6 +239,7 @@ export function pass(state, seat) {
 export function publicView(state) {
   return {
     seats: state.seats.map((s, i) => ({ name: s.name, kind: s.kind, level: s.level || null, team: s.team, count: state.hands[i].length })),
+    board: state.board || "lantern", manualDraw: !!state.manualDraw, owed: state.owed || [],
     teams: state.teams, need: state.need, chips: state.chips, lines: state.lines, tops: state.tops,
     deck: state.deck.length, turn: state.turn, n: state.n, swapped: state.swapped, over: state.over, last: state.last,
   };
@@ -214,5 +248,5 @@ export function publicView(state) {
 // The private part for one seat: its hand and which cards in it are dead.
 export function privateView(state, seat) {
   const hand = state.hands[seat];
-  return { seat, hand: hand.slice(), dead: hand.map((c) => isDead(state, c)) };
+  return { seat, hand: hand.slice(), dead: hand.map((c) => isDead(state, c)), canDraw: canDraw(state, seat) };
 }

@@ -34,6 +34,27 @@ const where = () => (screenless ? "the host" : "the TV");
 
 function show(name) {
   for (const s of ["join", "lobby", "hostlobby", "game"]) $(s).classList.toggle("on", s === name);
+  if (name === "join" || name === "hostlobby") setPad("off");
+}
+
+// The controller under the hand. Modes:
+//   aim    — placing a card: the pad moves the light on the TV, A places, B goes back.
+//   remote — the TV lobby or a TV menu: the pad works like the TV remote (OK and Back).
+//   menu   — someone's turn, no TV menu open: only B, which opens the TV's game menu.
+//   dim    — nothing to do.   off — hidden (phones-only games draw the board instead).
+let padMode = "off";
+function setPad(mode) {
+  padMode = mode;
+  const pad = $("pad");
+  pad.classList.toggle("on", mode !== "off");
+  pad.classList.toggle("live", mode === "aim" || mode === "remote");
+  pad.classList.toggle("menu", mode === "menu");
+  for (const b of pad.querySelectorAll(".dpad button")) b.disabled = !(mode === "aim" || mode === "remote");
+  $("placebtn").disabled = !(mode === "aim" || mode === "remote");
+  $("backbtn").disabled = !(mode === "aim" || mode === "remote" || mode === "menu");
+  $("placebtn").textContent = mode === "remote" ? "OK" : "Place";
+  $("backbtn").textContent = mode === "menu" ? "Menu" : "Back";
+  $("padlabel").textContent = mode === "remote" ? "TV remote: move and choose on the TV screen." : mode === "menu" ? "Menu opens the game menu on the TV." : "";
 }
 
 function bar(text) { $("bar").textContent = text || ""; $("bar").classList.toggle("on", !!text); }
@@ -212,16 +233,16 @@ function render() {
     drawStrip(pub);
     const legal = new Set(aiming ? pub.aim.targets : []);
     const spots = new Set(pub.aim && pub.aim.spots ? pub.aim.spots.filter((c) => !legal.has(c) && !(pub.aim.cpu && c === pub.aim.cell)) : []);
-    board().draw({ chips: pub.chips, lines: pub.lines, legal, spots,
+    board(pub.board).draw({ chips: pub.chips, lines: pub.lines, legal, spots,
       cursor: pub.aim && pub.aim.cpu ? pub.aim.cell : null, last: pub.last && pub.last.cell !== undefined ? pub.last.cell : null });
     $("boardwrap").style.display = "";
   }
 
-  // TV games: hand and controller share one screen; the controller only works while a card is being placed.
-  $("pad").classList.toggle("on", !pub.over && !screenless);
-  $("pad").classList.toggle("live", aiming);
-  for (const b of document.querySelectorAll("#pad button")) b.disabled = !aiming;
+  // TV games: hand and controller share one screen. The controller places cards, and drives the TV's menus.
+  const remote = st.remote && !screenless;
+  setPad(screenless ? "off" : aiming ? "aim" : remote && st.tvMenu ? "remote" : pub.over ? "off" : remote ? "menu" : "dim");
   $("handwrap").style.display = pub.over ? "none" : "";
+  $("drawbtn").classList.toggle("on", !!me.canDraw && !pub.over);
 
   const canSwap = mine && !pub.swapped;
   const sel = aiming ? pub.aim.card : null;
@@ -234,7 +255,8 @@ function render() {
   }).join("");
   $("passbox").classList.toggle("on", mine && me.plays === 0 && !pub.over);
   let hint = "";
-  if (!pub.over) {
+  if (!pub.over && me.canDraw && !aiming) hint = "Draw your card before the next player draws theirs, or it's lost.";
+  else if (!pub.over) {
     if (aiming) hint = aimHelp(sel) + (screenless ? " Tap a lit square." : " Use the pad, then Place.");
     else if (mine) hint = me.plays === 0 ? "None of your cards can be played." : screenless ? "Tap a card to see where it goes." : "Tap a card to play it. Its squares light up on the TV.";
     else hint = "Your cards. Plan your next move while you wait.";
@@ -250,9 +272,15 @@ function aimHelp(card) {
 }
 
 // The board for phones-only games, built on first use.
-let boardView = null;
-function board() {
-  if (!boardView) boardView = createBoard($("pboard"), onSquare);
+let boardView = null, boardName = null;
+function board(name = "lantern") {
+  if (!boardView || boardName !== name) {
+    // A fresh element, so the old one's tap listener goes with it.
+    const old = $("pboard"), el = old.cloneNode(false);
+    old.replaceWith(el);
+    boardView = createBoard(el, onSquare, name);
+    boardName = name;
+  }
   return boardView;
 }
 function onSquare(cell) {
@@ -321,13 +349,15 @@ function renderLobby() {
     $("lobbytext").textContent = cap(where()) + " took you out of this game. Tap below to join again.";
   } else if (st.seated) {
     $("lobbytitle").textContent = "You're in";
-    $("lobbytext").textContent = "Waiting for " + where() + " to start the game.";
+    $("lobbytext").textContent = st.remote && !screenless ? "Use the pad below like the TV remote: add players, change settings and start the game." :
+      "Waiting for " + where() + " to start the game.";
   } else {
     $("lobbytitle").textContent = "The game is full";
     $("lobbytext").textContent = "12 players at most.";
   }
   $("sitbtn").style.display = st.screen === "lobby" && st.kicked ? "" : "none";
   $("quitbtn").style.display = st.screen === "lobby" && st.seated ? "" : "none";
+  setPad(st.screen === "lobby" && st.seated && st.remote && !screenless ? "remote" : st.screen !== "lobby" && st.seated && st.me && st.remote && st.tvMenu && !screenless ? "remote" : "off");
   const solo = l.seats.length <= 3;
   $("lobbylist").innerHTML = l.seats.map((s) => `<div class="row${s.me ? " me" : ""}">${avatar(s.team < 3 ? s.team : 0, s.name)}<span>${esc(s.name)}${s.me ? " (you)" : ""}</span>` +
     `<span class="tag">${s.kind === "cpu" ? "Computer" : s.away ? "Away" : solo ? "" : TEAM[s.team] ? TEAM[s.team].name : ""}</span></div>`).join("");
@@ -341,6 +371,8 @@ const SETTING_ROWS = [
   ["standIn", "Offer computer for away players", (v) => (v ? "After " + v + " s" : "Never")],
   ["sound", "Sound effects", (v) => (v === "on" ? "On" : "Off")],
   ["music", "Music", (v) => (v === "on" ? "On" : "Off")],
+  ["board", "Board", (v) => (v === "ordered" ? "Ordered" : "Lantern")],
+  ["draw", "Drawing cards", (v) => (v === "manual" ? "Manual" : "Automatic")],
 ];
 
 function renderHostLobby() {
@@ -396,10 +428,26 @@ $("hand").addEventListener("click", (e) => {
   send({ t: "pick", card, n: st.pub.n });
 });
 for (const b of document.querySelectorAll(".dpad [data-d]")) {
-  b.addEventListener("pointerdown", (e) => { e.preventDefault(); send({ t: "dir", d: b.dataset.d }); play("tick"); if (navigator.vibrate) navigator.vibrate(8); });
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (padMode === "remote") send({ t: "key", k: b.dataset.d });
+    else if (padMode === "aim") send({ t: "dir", d: b.dataset.d });
+    else return;
+    play("tick"); if (navigator.vibrate) navigator.vibrate(8);
+  });
 }
-$("placebtn").addEventListener("click", () => { if (!st) return; play("place", st.me.team); send({ t: "place", n: st.pub.n }); });
-$("backbtn").addEventListener("click", () => { play("back"); send({ t: "back" }); });
+$("placebtn").addEventListener("click", () => {
+  if (!st) return;
+  if (padMode === "remote") { play("select"); send({ t: "key", k: "ok" }); return; }
+  if (padMode !== "aim") return;
+  play("place", st.me.team); send({ t: "place", n: st.pub.n });
+});
+$("backbtn").addEventListener("click", () => {
+  play("back");
+  if (padMode === "remote" || padMode === "menu") send({ t: "key", k: "back" });
+  else if (padMode === "aim") send({ t: "back" });
+});
+$("drawbtn").addEventListener("click", () => { play("pick"); if (navigator.vibrate) navigator.vibrate(20); send({ t: "draw" }); });
 $("passbtn").addEventListener("click", () => { if (!st) return; play("click"); send({ t: "pass", n: st.pub.n }); });
 $("quitbtn").addEventListener("click", () => { play("back"); send({ t: "quit" }); if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
 $("sitbtn").addEventListener("click", () => { play("click"); send({ t: "sit", name: store.get("name") }); });
@@ -436,12 +484,13 @@ if (params.get("demo")) {
   const mine = d !== "wait";
   const chips = Array(100).fill(-1);
   [12, 13, 23, 34, 45, 56, 61, 72].forEach((c, k) => (chips[c] = k % 2));
-  st = { t: "state", screen: d === "lobby" ? "lobby" : "game", seated: true, screenless: d === "board",
+  st = { t: "state", screen: d === "lobby" ? "lobby" : "game", seated: true, screenless: d === "board", remote: true, tvMenu: null,
     lobby: { seats: seats.map((s) => ({ ...s, away: false })), sides: 2 },
     pub: { seats, teams: 2, need: 2, chips, lines: [{ team: 0, cells: [] }], turn: mine ? 0 : 1, n: 9, swapped: false, over: null,
       last: { kind: "place", cell: 72, seat: 1, team: 1 },
       aim: d === "aim" || d === "board" ? { card: "7H", targets: [28], spots: [28, 61], cell: 28 } : d === "wait" ? { card: "7H" } : null },
-    me: { seat: 0, hand: ["7H", "JD", "QS", "2C", "JS", "TD", "5D"], dead: [false, false, false, true, false, false, false], myTurn: mine, team: 0, plays: 5, aiming: d === "aim" || d === "board" } };
+    me: { seat: 0, hand: ["7H", "JD", "QS", "2C", "JS", "TD", "5D"], dead: [false, false, false, true, false, false, false], myTurn: mine, team: 0, plays: 5, aiming: d === "aim" || d === "board", canDraw: d === "wait" } };
+  if (d === "board") st.pub.board = "ordered";
   screenless = st.screenless;
   render();
 }

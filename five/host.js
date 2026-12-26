@@ -7,10 +7,14 @@ import { nearest, step } from "./cursor.js";
 export const TEAM_NAMES = ["Amber", "Jade", "Violet"];
 export const LEVELS = ["easy", "normal", "hard"];
 export const MAX_SEATS = 12;
-export const DEFAULT_SETTINGS = { need: "auto", timer: "off", secs: 60, standIn: 20, sound: "on", music: "on" };
+export const DEFAULT_SETTINGS = { need: "auto", timer: "off", secs: 60, standIn: 20, sound: "on", music: "on", draw: "auto", board: "lantern" };
 export const SETTING_CHOICES = {
   need: ["auto", 1, 2, 3], timer: ["off", "soft", "hard"], secs: [30, 60, 90], standIn: [10, 20, 45, 0], sound: ["on", "off"], music: ["on", "off"],
+  draw: ["auto", "manual"], board: ["lantern", "ordered"],
 };
+// Settings that shape a game itself: they change only in the lobby, and the game keeps what it started with.
+export const LOBBY_ONLY = ["draw", "board"];
+const KEY_NAMES = ["up", "down", "left", "right", "ok", "back"];
 const CPU_NAMES = ["Lumen", "Wisp", "Ember", "Moth", "Flint", "Nova", "Pip", "Juno", "Orbit", "Sol", "Kit", "Rook"];
 
 const cleanName = (n) => String(n || "").replace(/[\u0000-\u001f<>&"]/g, "").trim().slice(0, 14) || "Player";
@@ -27,6 +31,8 @@ export function createHost(opts) {
   const aimShow = opts.aimShow ?? 900;
   const saved = opts.saved || {};
   const screenless = !!opts.screenless;  // phones-only game: every phone shows the board itself
+  const onKey = opts.onKey || null;        // a phone used as a remote: its key presses go to the TV's menus
+  let tvMenu = null;                       // which TV menu is open, so phones know their pad drives it
 
   let seats = saved.seats || [];          // lobby seats: {id, name, kind, level, team}
   let settings = { ...DEFAULT_SETTINGS, ...(saved.settings || {}) };
@@ -71,7 +77,8 @@ export function createHost(opts) {
       seats: seats.map((s) => ({ name: s.name, kind: s.kind, level: s.level || null, team: s.team, away: isAway(s), me: s.id === id })),
       sides: sides(), settings,
     };
-    const out = { t: "state", screen, lobby, teamNames: TEAM_NAMES, seated: seats.some((s) => s.id === id), kicked: kicked.has(id), screenless };
+    const out = { t: "state", screen, lobby, teamNames: TEAM_NAMES, seated: seats.some((s) => s.id === id), kicked: kicked.has(id), screenless,
+      remote: !!onKey, tvMenu };
     if (game) {
       const pub = R.publicView(game);
       pub.seats.forEach((p, i) => { p.away = isAway(game.seats[i]); p.me = game.seats[i].id === id; p.stand = standIn.has(game.seats[i].id); });
@@ -143,15 +150,17 @@ export function createHost(opts) {
     const s = current(), seat = game.turn, n = game.n;
     const level = s.kind === "cpu" ? s.level || "normal" : oneTurn && settings.timer === "hard" ? "easy" : "normal";
     const move = chooseMove(game, seat, level, rng);
-    if (move.type !== "play") { doMove(seat, move); return; }
+    if (move.type !== "play") { doMove(seat, move, true); return; }
     aim = { card: move.card, cell: move.cell, targets: [move.cell], spots: spotsFor(move.card, [move.cell]), cpu: true };
     broadcast(); onChange();
-    timers.cpu = schedule(() => { timers.cpu = null; if (game && game.n === n) doMove(seat, move); }, aimShow);
+    timers.cpu = schedule(() => { timers.cpu = null; if (game && game.n === n) doMove(seat, move, true); }, aimShow);
   }
 
-  function doMove(seat, move) {
+  function doMove(seat, move, byCpu) {
     try {
       game = applyMove(game, seat, move, rng);
+      // The computer playing for a person (away, or the strict timer) draws for them too.
+      if (byCpu && R.canDraw(game, seat)) game = R.draw(game, seat, rng);
     } catch (e) {
       const s = game.seats[seat];
       if (s.kind === "phone") send(s.id, { t: "oops", code: e.message });
@@ -167,7 +176,7 @@ export function createHost(opts) {
   // Where a card belongs on the board: both of its squares, even one already taken, so players can see them.
   // Jacks have no squares of their own, so their spots are just the legal targets.
   function spotsFor(card, targets) {
-    const own = R.cellsFor(card);
+    const own = R.cellsFor(card, game);
     return own.length ? own.slice() : targets.slice();
   }
 
@@ -197,8 +206,18 @@ export function createHost(opts) {
     }
     if (d.t === "sit") { kicked.delete(id); seatPhone(id, cleanName(d.name)); changed(); return; }
     if (d.t === "quit" && screen === "lobby") { removeSeat(id); return; }
+    // A seated phone used as a remote for the TV's lobby, settings and menus.
+    if (d.t === "key") {
+      if (onKey && KEY_NAMES.includes(d.k) && (seats.some((s) => s.id === id) || seatIndex(id) >= 0)) onKey(d.k);
+      return;
+    }
     if (!game || game.over) return;
     const i = seatIndex(id);
+    // Manual draw: allowed out of turn, until a later player draws.
+    if (d.t === "draw") {
+      if (i >= 0 && R.canDraw(game, i)) { game = R.draw(game, i, rng); changed(); }
+      return;
+    }
     if (i < 0 || game.turn !== i || byComputer(game.seats[i])) return;
     if (d.n !== undefined && d.n !== game.n) return; // stale
     if (d.t === "pick") {
@@ -251,7 +270,13 @@ export function createHost(opts) {
     seats.forEach((s, i) => (s.team = i % t));
     changed();
   }
-  function setSetting(k, v) { if (SETTING_CHOICES[k] && SETTING_CHOICES[k].includes(v)) { settings = { ...settings, [k]: v }; changed(); } }
+  function setSetting(k, v) {
+    if (LOBBY_ONLY.includes(k) && screen !== "lobby") return false;
+    if (SETTING_CHOICES[k] && SETTING_CHOICES[k].includes(v)) { settings = { ...settings, [k]: v }; changed(); return true; }
+    return false;
+  }
+  function setTvMenu(kind) { kind = kind || null; if (kind !== tvMenu) { tvMenu = kind; broadcast(); } }
+  const gameOpts = () => ({ need: settings.need === "auto" ? null : settings.need, board: settings.board, manualDraw: settings.draw === "manual" });
 
   function startProblem() {
     const n = seats.length;
@@ -270,7 +295,7 @@ export function createHost(opts) {
     if (problem) { message = problem; onChange(); return false; }
     const t = sides();
     const st = seats.map((s, i) => ({ ...s, team: seats.length <= 3 ? i : s.team }));
-    game = R.newGame({ seats: st, teams: t, need: settings.need === "auto" ? null : settings.need }, rng);
+    game = R.newGame({ seats: st, teams: t, ...gameOpts() }, rng);
     screen = "game"; aim = null; message = null; turnKey = null; oneTurn = false; cursorHome = 44;
     changed();
     return true;
@@ -279,7 +304,7 @@ export function createHost(opts) {
   function playAgain() {
     if (!game) return;
     const st = game.seats.map((s) => seats.find((x) => x.id === s.id) ? { ...s, ...seats.find((x) => x.id === s.id), team: s.team } : s);
-    game = R.newGame({ seats: st, teams: game.teams, need: settings.need === "auto" ? null : settings.need }, rng);
+    game = R.newGame({ seats: st, teams: game.teams, ...gameOpts(), board: game.board || "lantern", manualDraw: !!game.manualDraw }, rng);
     screen = "game"; aim = null; turnKey = null; oneTurn = false;
     changed();
   }
@@ -308,5 +333,5 @@ export function createHost(opts) {
   if (game) scheduleTurn();
 
   return { onRelay, snapshot, addCpu, removeSeat, setTeam, cycleTeam, setLevel, setTeams, autoTeams, setSetting, start, playAgain,
-    toLobby, awayChoice, stateFor, broadcast };
+    toLobby, awayChoice, stateFor, broadcast, setTvMenu };
 }
