@@ -431,7 +431,7 @@
       ell(c, 0, 0, 28, 28, G.COLORS[i]); ell(c, -8, -5, 7, 7, '#fff', INK, 1.5); ell(c, 9, -5, 7, 7, '#fff', INK, 1.5);
       if (out) { line(c, [-12, -9, -4, -1], INK, 4); line(c, [-4, -9, -12, -1], INK, 4); line(c, [5, -9, 13, -1], INK, 4); line(c, [13, -9, 5, -1], INK, 4); } else { ell(c, -7, -4, 3, 3, '#000'); ell(c, 10, -4, 3, 3, '#000'); }
       c.restore();
-      if (big) text(c, p.name, x + 76, two ? 838 : 856, 25, '#fff', 'left');
+      if (big) text(c, p.name, x + 76, two ? 838 : 856, fit(p.name, 25, w - 150), '#fff', 'left');
       else { c.save(); c.beginPath(); c.rect(x + 42, 818, w - 84, 74); c.clip(); text(c, p.name, x + 44, two ? 838 : 856, 20, '#fff', 'left'); c.restore(); }
       const gap = big ? 36 : 24, r = big ? 15 : 10.5, sx = x + (big ? 90 : 20), sy = big ? 870 : 872;
       if (slots) for (let k = 0; k < 4; k++) { ell(c, sx + k * gap, sy, r, r, sim.got[i][k] ? '#fff' : '#151A24', '#59616E', 2); if (sim.got[i][k]) A.icon(c, sim.need[k], sx + k * gap, sy, r * 1.67); }
@@ -457,7 +457,7 @@
     if (phase === 'intro') {
       box(c, 250, 170, 1100, 470, 40, '#fff', INK, 8); text(c, sim.a.name, 800, 262, 104, INK); text(c, sim.a.twist, 800, 352, 40, '#4A5262', 'center', BODY);
       if (sim.need) pill(sim.need, null, 800 - 4 * 70 - 8, 400, 140);
-      else { for (let i = 0; i < 7; i++) { c.save(); c.translate(500 + i * 100, 560); c.scale(1.7, 1.7); A.character(c, sim.a.bare ? 'bot' : 'suit', sim.color, sim.hat, 2, Math.floor(phaseT * 6 + i) % 4, 0); c.restore(); } }
+      else { for (let i = 0; i < 7; i++) figure(sim.a.bare ? 'bot' : 'suit', sim.color, 500 + i * 100, 560, undefined, 1.7, Math.floor(phaseT * 6 + i) % 4, sim.hat); }
       if (sim.battery) { box(c, 520, 600, 560, 62, 31, '#E5383B', INK, 5); text(c, 'Low batteries! The crowd will shrink', 800, 632, 28, '#fff'); }
     } else if (sim.ending >= 0 && sim.ending < 1.4) {
       const alive = sim.aliveHumans(), w = sim.how === 'exit' ? sim.winner : alive.length === 1 ? alive[0].slot : null;
@@ -467,11 +467,15 @@
 
   // ---------- menus ----------
   // Characters at 1.5 size, copied from the sprite cache: drawing them afresh every frame is too slow on a TV.
-  function figure(kind, col, x, y, alpha) {
-    const s = A.sprite(kind, col, 0, 2, 0, false, 1.5 * R);
+  function figure(kind, col, x, y, alpha, k, frame, hat) {
+    k = k || 1.5;
+    const s = A.sprite(kind, col, hat || 0, 2, frame || 0, false, k * R);
     if (alpha !== undefined) c.globalAlpha = alpha;
-    c.drawImage(s, x - 57, y - 108, s.width / R, s.height / R); c.globalAlpha = 1;
+    c.drawImage(s, x - 38 * k, y - 72 * k, s.width / R, s.height / R); c.globalAlpha = 1;
   }
+  // Font size that keeps s within maxW (long names would run into their neighbours).
+  const LILITA = '"Lilita One","Arial Rounded MT Bold",sans-serif';
+  function fit(s, size, maxW, font) { c.font = size + 'px ' + (font || LILITA); const w = c.measureText(s).width; return w > maxW ? Math.floor(size * maxW / w) : size; }
   function crowdRow(y, n, t) { for (let i = 0; i < n; i++) figure(i % 7 === 3 ? 'suit' : 'bot', '#D98A1F', 60 + i * 1480 / (n - 1), y + Math.max(0, Math.sin(t * 2 + i * 1.9)) * -7); }
   // The QR code is hundreds of squares, too slow to draw every frame on a TV, so it is drawn once into its own canvas.
   let qrImg = null, qrFor = '';
@@ -515,7 +519,7 @@
       const x = 80 + (i % 5) * 198, y = 272 + Math.floor(i / 5) * 160, p = players[i]; box(c, x, y, 186, 148, 20, p ? '#fff' : 'rgba(255,255,255,.4)', INK, p ? 4 : 2);
       if (p) {
         figure('me', G.COLORS[i], x + 93, y + 94 + Math.sin(phaseT * 4 + i) * 2, p.conn ? 1 : 0.4);
-        text(c, p.name, x + 93, y + 113, 26, INK); text(c, p.conn ? (p.rtt ? 'signal ' + Math.max(1, Math.round(p.rtt / 2)) + ' ms' : 'connected') : 'reconnecting…', x + 93, y + 135, 17, '#4A5262', 'center', BODY);
+        text(c, p.name, x + 93, y + 113, fit(p.name, 26, 172), INK); text(c, p.conn ? (p.rtt ? 'signal ' + Math.max(1, Math.round(p.rtt / 2)) + ' ms' : 'connected') : 'reconnecting…', x + 93, y + 135, 17, '#4A5262', 'center', BODY);
       } else text(c, 'Join', x + 93, y + 76, 32, 'rgba(30,36,48,.45)');
     }
     const n = list().length, a = set.arena === 'random' ? 'Random arena' : G.BY_ID[set.arena].name;
@@ -527,11 +531,11 @@
     c.fillStyle = win ? G.COLORS[champion] : '#F7B92B'; c.fillRect(0, 0, W, H);
     const L = list(), title = win && players[champion] ? players[champion].name + ' wins the match!' : lastHow && lastHow.how === 'stopped' ? 'Round stopped' : lastHow && lastHow.winner !== null && players[lastHow.winner] ? players[lastHow.winner].name + ' wins the round' : 'Nobody survived';
     const ink = win && !G.LIGHT[champion] ? '#fff' : INK, two = L.length > 4, bw = two ? 730 : 1080;
-    text(c, title, 800, 100, title.length > 26 ? 78 : 100, ink);
+    text(c, title, 800, 100, fit(title, title.length > 26 ? 78 : 100, 1520), ink);
     L.slice().sort(function (p, q) { return q.score - p.score; }).forEach(function (p, i) {
       const x = two ? 60 + Math.floor(i / 5) * 750 : 260, y = two ? 180 + (i % 5) * 112 : 200 + i * 126, h = two ? 98 : 110, m = y + h / 2 + 2, d = lastDelta[p.slot] || 0, u = Math.min(1, phaseT / 0.7);
-      box(c, x, y, bw, h, 28, '#fff', INK, 5); c.save(); c.translate(x + 66, y + h - 12); c.scale(1.45, 1.45); A.character(c, 'me', G.COLORS[p.slot], 0, 2, win && p.slot === champion ? Math.floor(phaseT * 6) % 4 : 0, 0); c.restore();
-      text(c, p.name, x + 130, m, 42, INK, 'left');
+      box(c, x, y, bw, h, 28, '#fff', INK, 5); figure('me', G.COLORS[p.slot], x + 66, y + h - 12, undefined, 1.45, win && p.slot === champion ? Math.floor(phaseT * 6) % 4 : 0);
+      text(c, p.name, x + 130, m, fit(p.name, 42, (two ? 390 : 400) - 146), INK, 'left');
       const bx = x + (two ? 390 : 400), bl = two ? 130 : 400; box(c, bx, m - 16, bl, 32, 16, '#E4E8E9'); const now = p.score - d * (1 - u), w = bl * Math.max(0, Math.min(1, now / set.target)); if (w > 6) box(c, bx, m - 16, w, 32, 16, G.COLORS[p.slot], INK, 2);
       text(c, (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d), x + bw - 155, m, 44, d > 0 ? '#2FA84F' : d < 0 ? '#E5383B' : '#9AA3AB'); text(c, String(p.score), x + bw - 65, m, 60, INK);
     });
