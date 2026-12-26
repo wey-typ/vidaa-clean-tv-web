@@ -4,7 +4,8 @@
   const G = window.Game, A = window.Art, INK = A.INK, W = 1600, H = 900, TAU = Math.PI * 2;
   const box = A.box, ell = A.ell, line = A.line, text = A.text;
   const BODY = '"Atkinson Hyperlegible",Verdana,sans-serif';
-  const cv = document.getElementById('c'), c = cv.getContext('2d', { alpha: false });
+  const cv = document.getElementById('c');
+  let c = cv.getContext('2d', { alpha: false });
   const debug = /[?&]debug/.test(location.search);
 
   // ---------- canvas size. Drops resolution by itself if the TV cannot keep up ----------
@@ -479,17 +480,31 @@
     }
     c.drawImage(qrImg, x + 22, y + 22, size - 44, size - 44);
   }
+  // The parts of the lobby that never move are drawn once into their own canvas; a TV is too slow to redraw them every frame.
+  let lobbyImg = null, lobbyFor = '';
+  function lobbyStill() {
+    const key = code + '|' + joinUrl + '|' + R + '|' + !!qr + '|' + (document.fonts ? document.fonts.status : '');
+    if (lobbyFor === key && lobbyImg) return lobbyImg;
+    const keep = c;
+    lobbyImg = lobbyImg || document.createElement('canvas'); lobbyImg.width = cv.width; lobbyImg.height = cv.height;
+    c = lobbyImg.getContext('2d', { alpha: false }); c.setTransform(R, 0, 0, R, 0, 0);
+    try {
+      c.fillStyle = '#F7B92B'; c.fillRect(0, 0, W, H); text(c, 'Unfindable', 80, 120, 150, INK, 'left');
+      text(c, 'Find the humans in the crowd. Punch them before they find you.', 86, 222, 33, INK, 'left', BODY);
+      qrBox(1170, 36, 330); text(c, 'Scan to join', 1335, 400, 46, INK);
+      // The address is long, so it goes on two lines: the site, then the page.
+      const addr = joinUrl.replace(/^https?:\/\//, '').replace(/\/pad\.html$/, '/pad'), cut = addr.lastIndexOf('/', addr.length - 5);
+      text(c, 'or open this on your phone', 1335, 434, 22, INK, 'center', BODY);
+      text(c, addr.slice(0, cut + 1), 1335, 462, 20, INK, 'center', BODY);
+      text(c, addr.slice(cut + 1), 1335, 488, 24, INK, 'center', BODY);
+      for (let i = 0; i < 4; i++) { box(c, 1183 + i * 78, 504, 68, 84, 14, '#fff', INK, 5); text(c, code.charAt(i), 1217 + i * 78, 549, 60, INK); }
+      text(c, 'Wi-Fi or mobile data both work', 1335, 616, 22, INK, 'center', BODY);
+    } finally { c = keep; }
+    lobbyFor = key;
+    return lobbyImg;
+  }
   function lobby() {
-    c.fillStyle = '#F7B92B'; c.fillRect(0, 0, W, H); text(c, 'Unfindable', 80, 120, 150, INK, 'left');
-    text(c, 'Find the humans in the crowd. Punch them before they find you.', 86, 222, 33, INK, 'left', BODY);
-    qrBox(1170, 36, 330); text(c, 'Scan to join', 1335, 400, 46, INK);
-    // The address is long, so it goes on two lines: the site, then the page.
-    const addr = joinUrl.replace(/^https?:\/\//, '').replace(/\/pad\.html$/, '/pad'), cut = addr.lastIndexOf('/', addr.length - 5);
-    text(c, 'or open this on your phone', 1335, 434, 22, INK, 'center', BODY);
-    text(c, addr.slice(0, cut + 1), 1335, 462, 20, INK, 'center', BODY);
-    text(c, addr.slice(cut + 1), 1335, 488, 24, INK, 'center', BODY);
-    for (let i = 0; i < 4; i++) { box(c, 1183 + i * 78, 504, 68, 84, 14, '#fff', INK, 5); text(c, code.charAt(i), 1217 + i * 78, 549, 60, INK); }
-    text(c, 'Wi-Fi or mobile data both work', 1335, 616, 22, INK, 'center', BODY);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lobbyStill(), 0, 0); c.setTransform(R, 0, 0, R, 0, 0);
     for (let i = 0; i < players.length; i++) {
       const x = 80 + (i % 5) * 198, y = 272 + Math.floor(i / 5) * 160, p = players[i]; box(c, x, y, 186, 148, 20, p ? '#fff' : 'rgba(255,255,255,.4)', INK, p ? 4 : 2);
       if (p) {
