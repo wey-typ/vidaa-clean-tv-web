@@ -22,15 +22,14 @@ function loadApi() {
 }
 
 const CSS = `
-#ytm-box{position:fixed;z-index:2147483000;display:flex;align-items:flex-end;gap:14px;pointer-events:none}
-#ytm-box.br{right:28px;bottom:28px}#ytm-box.bl{left:28px;bottom:28px;flex-direction:row-reverse}
-#ytm-box.tr{right:28px;top:28px;align-items:flex-start}#ytm-box.tl{left:28px;top:28px;align-items:flex-start;flex-direction:row-reverse}
+#ytm-box{position:fixed;z-index:2147483000;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}
+#ytm-box.br{right:28px;bottom:28px}#ytm-box.bl{left:28px;bottom:28px;align-items:flex-start}
+#ytm-box.tr{right:28px;top:28px;flex-direction:column-reverse}#ytm-box.tl{left:28px;top:28px;flex-direction:column-reverse;align-items:flex-start}
 #ytm-frame{width:${SIZE}px;height:${SIZE}px;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 0 0 2px rgba(255,255,255,.14)}
 #ytm-frame iframe{width:${SIZE}px;height:${SIZE}px;border:0;display:block}
-#ytm-info{max-width:340px;font:500 22px/1.25 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);text-align:right}
-#ytm-box.bl #ytm-info,#ytm-box.tl #ytm-info{text-align:left}
-#ytm-info small{display:block;font-weight:400;font-size:18px;opacity:.8}
-#ytm-info .tap{display:none;color:#ffd27a}#ytm-box.blocked #ytm-info .tap{display:block}`;
+#ytm-info{display:none;width:${SIZE}px;padding:8px 10px;box-sizing:border-box;border-radius:10px;background:rgba(0,0,0,.75);
+  font:400 17px/1.3 system-ui,sans-serif;color:#ffd27a}
+#ytm-box.blocked #ytm-info,#ytm-box.err #ytm-info{display:block}`;
 
 // send(data): to every phone. onPlaying(bool): lets the game mute its own music while YouTube plays.
 export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}) {
@@ -40,10 +39,11 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
 
   function publish() {
     if (box) {
-      box.classList.toggle("blocked", st.blocked);
-      box.querySelector("#ytm-title").textContent = st.error || st.title || (st.playing ? "Playing" : "Loading…");
-      box.querySelector("#ytm-author").textContent = st.error ? "" : st.author;
+      box.classList.toggle("blocked", st.blocked && !st.error);
+      box.classList.toggle("err", !!st.error);
+      box.querySelector("#ytm-info").textContent = st.error || "An ad may be playing. If nothing plays, press OK on the remote.";
     }
+    document.body.classList.toggle("ytm-on", st.on); // lets a game make room in its corner
     onPlaying(st.on && st.playing);
     send({ t: "music", st: { ...st } });
   }
@@ -55,8 +55,8 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
     }
     box = document.createElement("div");
     box.id = "ytm-box"; box.className = corner;
-    box.innerHTML = `<div id="ytm-info"><span id="ytm-title"></span><small id="ytm-author"></small>` +
-      `<small class="tap">An ad may be playing. Nothing? Press OK on the remote</small></div><div id="ytm-frame"><div id="ytm-player"></div></div>`;
+    // The song's name shows on the phones (and on YouTube's player as it starts); the TV only adds a note when stuck.
+    box.innerHTML = `<div id="ytm-info"></div><div id="ytm-frame"><div id="ytm-player"></div></div>`;
     document.body.appendChild(box);
   }
 
