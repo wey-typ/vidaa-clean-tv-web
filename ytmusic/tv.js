@@ -85,7 +85,12 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
     // A song shared from inside a playlist plays the whole playlist from its start.
     if (item.list) player.loadPlaylist({ list: item.list, listType: "playlist", index: 0 });
     else player.loadVideoById(item.video);
-    // The TV may refuse to start sound until someone presses the remote.
+    armStartCheck();
+  }
+
+  // Not playing a few seconds after a link: the TV may be holding back sound until someone presses the remote.
+  function armStartCheck() {
+    clearTimeout(startTimer);
     startTimer = setTimeout(() => { if (st.on && !st.playing) { st.blocked = true; publish(); } }, 4000);
   }
 
@@ -99,11 +104,20 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
     if (player) return;
     try {
       const YT = await loadApi();
+      // The first song or playlist goes in when the player is made: a playlist loaded into an empty player doesn't start.
+      const first = pending; pending = null;
+      const vars = { autoplay: 1, playsinline: 1, controls: 0, rel: 0, iv_load_policy: 3, fs: 0, disablekb: 1, origin: location.origin };
+      if (first.list) Object.assign(vars, { listType: "playlist", list: first.list });
+      st.list = !!first.list;
+      armStartCheck();
       player = new YT.Player("ytm-player", {
-        width: SIZE, height: SIZE,
-        playerVars: { autoplay: 1, playsinline: 1, controls: 0, rel: 0, iv_load_policy: 3, fs: 0, disablekb: 1, origin: location.origin },
+        width: SIZE, height: SIZE, videoId: first.list ? undefined : first.video, playerVars: vars,
         events: {
-          onReady: () => { ready = true; try { player.setVolume(70); } catch { /* ignore */ } if (pending) { cue(pending); pending = null; } },
+          onReady: () => {
+            ready = true;
+            try { player.setVolume(70); player.playVideo(); } catch { /* ignore */ }
+            if (pending) { cue(pending); pending = null; } // a link pasted while the player was loading
+          },
           onStateChange: onState, onError,
         },
       });
