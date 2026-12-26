@@ -84,9 +84,10 @@
   .ctrl { padding: 18px 14px; border-radius: 30px; background: var(--table); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   #pad:not(.live) .dpad, #pad:not(.live) .a, #pad:not(.live):not(.menu) .b { opacity: .45; }
   #padlabel { display: none; margin: 0 6px 8px; font-size: 14px; color: var(--dim); } #padlabel:not(:empty) { display: block; }
-  #drawbtn { display: none; margin: 0 0 12px; } #drawbtn.on { display: block; animation: nudge 1.4s ease-in-out infinite; }
+  #drawbtn { display: none; margin: 0 0 12px; } .screenless.manual #drawbtn { display: block; }
+  #drawbtn.ready { animation: nudge 1.4s ease-in-out infinite; } #drawbtn:disabled { opacity: .4; }
   @keyframes nudge { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
-  @media (prefers-reduced-motion: reduce) { #drawbtn.on { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #drawbtn.ready, .ab .d.ready { animation: none; } }
   .dpad { --s: min(60px, 15vw); display: grid; grid-template-columns: repeat(3, var(--s)); grid-template-rows: repeat(3, var(--s)); }
   .dpad button { padding: 0; border-radius: 0; background: var(--raise2); display: flex; align-items: center; justify-content: center; color: var(--dim); }
   .dpad button svg { width: 42%; height: 42%; fill: currentColor; }
@@ -97,7 +98,12 @@
   .dpad .right { grid-area: 2 / 3; border-radius: 0 14px 14px 0; }
   .dpad .hub { grid-area: 2 / 2; background: var(--raise2); display: flex; align-items: center; justify-content: center; }
   .dpad .hub::after { content: ""; width: 40%; height: 40%; border-radius: 50%; background: var(--raise); }
-  .ab { position: relative; width: 120px; height: 168px; flex: none; }
+  .ab { position: relative; width: 140px; height: 168px; flex: none; }
+  .ab .d { right: 0; bottom: 0; width: 64px; height: 64px; background: #1F6F5C; color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 5px 0 #0E3E33; display: none; }
+  .ab .d:active { transform: translateY(3px); box-shadow: 0 2px 0 #0E3E33; }
+  .ab .d:disabled { background: var(--raise); color: var(--dim); box-shadow: 0 5px 0 #161B45; opacity: .5; }
+  #pad.manual .ab .d { display: flex; }
+  #pad.manual .ab .d.ready { animation: nudge 1.2s ease-in-out infinite; }
   .ab button { position: absolute; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; }
   .ab .a { right: 0; top: 0; width: 92px; height: 92px; background: var(--gold); color: var(--goldink); font-size: 19px; font-weight: 800; box-shadow: 0 6px 0 #B8860B; }
   .ab .a:active { transform: translateY(4px); box-shadow: 0 2px 0 #B8860B; }
@@ -232,6 +238,7 @@
       <div class="ab">
         <button class="a" id="placebtn">Place</button>
         <button class="b" id="backbtn">Back</button>
+        <button class="d" id="drawpad" disabled>Draw</button>
       </div>
     </div>
   </div>

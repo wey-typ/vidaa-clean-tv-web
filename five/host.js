@@ -47,6 +47,13 @@ export function createHost(opts) {
   let message = null;
   let timers = { cpu: null, away: null, clock: null };
   let turnKey = null, awayPrompt = false, deadline = null, deadlineN = null, oneTurn = false;
+  // Manual draw. A player who just placed gets GRACE ms to press Draw before anyone after them can draw
+  // (a later draw waits out the grace instead of closing their window early). An away player's open draw
+  // holds the others' draws until they're back, or until the table lets the computer draw for them.
+  const GRACE = opts.drawGrace ?? 3000;
+  let opened = {};                 // seat -> when its draw opened
+  const wanted = new Set();        // seats whose draw should happen as soon as it's allowed
+  let drawTimer = null, drawAway = null, drawAwayTimer = null, drawPrompt = false;
 
   const seatIndex = (id) => (game ? game.seats.findIndex((s) => s.id === id) : -1);
   const current = () => (game && !game.over ? game.seats[game.turn] : null);
@@ -84,12 +91,15 @@ export function createHost(opts) {
       pub.seats.forEach((p, i) => { p.away = isAway(game.seats[i]); p.me = game.seats[i].id === id; p.stand = standIn.has(game.seats[i].id); });
       pub.aim = aim ? { card: aim.card, cell: aim.cell, targets: aim.targets, spots: aim.spots, cpu: !!aim.cpu } : null;
       pub.deadline = deadline ? Math.max(0, deadline - now()) : null;
-      pub.awayPrompt = awayPrompt;
+      pub.awayPrompt = awayPrompt || drawPrompt;
+      const aw = awaySeatNow();
+      pub.away = aw ? { name: aw.name, draw: !awayPrompt && drawPrompt } : null;
       out.pub = pub;
       const i = seatIndex(id);
       if (i >= 0) {
         out.me = { ...R.privateView(game, i), myTurn: !game.over && game.turn === i && !byComputer(game.seats[i]),
-          team: game.seats[i].team, plays: R.legalPlays(game, i).length, aiming: !!(aim && !aim.cpu && game.turn === i) };
+          team: game.seats[i].team, plays: R.legalPlays(game, i).length, aiming: !!(aim && !aim.cpu && game.turn === i),
+          drawPending: wanted.has(i) && R.canDraw(game, i) };
       }
     }
     return out;
@@ -100,6 +110,7 @@ export function createHost(opts) {
   }
 
   function changed() {
+    settleDraws();
     save({ seats, settings, teamsPref, game, standIn: [...standIn], kicked: [...kicked] });
     scheduleTurn();
     broadcast();
@@ -160,7 +171,7 @@ export function createHost(opts) {
     try {
       game = applyMove(game, seat, move, rng);
       // The computer playing for a person (away, or the strict timer) draws for them too.
-      if (byCpu && R.canDraw(game, seat)) game = R.draw(game, seat, rng);
+      if (byCpu && R.canDraw(game, seat)) wanted.add(seat);
     } catch (e) {
       const s = game.seats[seat];
       if (s.kind === "phone") send(s.id, { t: "oops", code: e.message });
@@ -180,8 +191,64 @@ export function createHost(opts) {
     return own.length ? own.slice() : targets.slice();
   }
 
+  // ---- manual draw: grace, computers, away players ----
+  const drawsForThem = (i) => game.seats[i].kind === "cpu" || standIn.has(game.seats[i].id);
+  function awaySeatNow() {
+    if (drawPrompt && !awayPrompt && game && drawAway !== null) return game.seats[drawAway];
+    return current() && isAway(current()) ? current() : null;
+  }
+  function clearDrawAway() {
+    if (drawAwayTimer) { cancel(drawAwayTimer); drawAwayTimer = null; }
+    drawAway = null; drawPrompt = false;
+  }
+
+  // Run every draw that's allowed now. A wanted draw waits while an older open draw is still in its grace,
+  // or belongs to an away player. Then it happens, closing the older windows as the rules say.
+  function settleDraws() {
+    if (drawTimer) { cancel(drawTimer); drawTimer = null; }
+    if (!game || !game.manualDraw || game.over) { opened = {}; wanted.clear(); clearDrawAway(); return; }
+    const owed0 = game.owed || [];
+    for (const k of Object.keys(opened)) if (!owed0.includes(Number(k))) delete opened[k];
+    for (const i of owed0) if (opened[i] === undefined) opened[i] = now();
+    for (const i of [...wanted]) if (!owed0.includes(i)) wanted.delete(i);
+    for (const i of owed0) if (drawsForThem(i)) wanted.add(i);
+    let next = Infinity, blocker = null;
+    for (let progress = true; progress;) {
+      progress = false; next = Infinity; blocker = null;
+      const owed = game.owed || [];
+      for (let k = 0; k < owed.length; k++) {
+        const i = owed[k];
+        if (!wanted.has(i)) continue;
+        let wait = 0, held = null;
+        for (const b of owed.slice(0, k)) {
+          if (isAway(game.seats[b]) && !drawsForThem(b) && !wanted.has(b)) { held = b; break; }
+          wait = Math.max(wait, opened[b] + GRACE - now());
+        }
+        if (held !== null) { if (blocker === null) blocker = held; continue; }
+        if (wait > 0) { next = Math.min(next, wait); continue; }
+        game = R.draw(game, i, rng);
+        wanted.delete(i);
+        progress = true;
+        break;
+      }
+    }
+    if (next < Infinity) drawTimer = schedule(() => { drawTimer = null; changed(); }, next);
+    // An away player holding up the others: after the usual wait, ask the table what to do.
+    if (blocker === null) { clearDrawAway(); return; }
+    if (blocker !== drawAway) {
+      clearDrawAway();
+      drawAway = blocker;
+      if (settings.standIn) drawAwayTimer = schedule(() => { drawAwayTimer = null; drawPrompt = true; broadcast(); onChange(); }, settings.standIn * 1000);
+    }
+  }
+
   // ---- incoming from the relay ----
   function onRelay(m) {
+    if (m.type === "join" && game && game.manualDraw) {
+      // Back from a dropped connection: a fresh grace to press Draw.
+      const i = seatIndex(m.from);
+      if (i >= 0 && (game.owed || []).includes(i)) opened[i] = now();
+    }
     if (m.type === "join") { online.add(m.from); if (seatIndex(m.from) >= 0 || seats.some((s) => s.id === m.from)) changed(); return; }
     if (m.type === "leave") { online.delete(m.from); if (aim && !aim.cpu && current() && current().id === m.from) aim = null; changed(); return; }
     if (m.type === "msg" && m.data && typeof m.data === "object") onPhone(m.from, m.data);
@@ -215,7 +282,7 @@ export function createHost(opts) {
     const i = seatIndex(id);
     // Manual draw: allowed out of turn, until a later player draws.
     if (d.t === "draw") {
-      if (i >= 0 && R.canDraw(game, i)) { game = R.draw(game, i, rng); changed(); }
+      if (i >= 0 && R.canDraw(game, i)) { wanted.add(i); changed(); }
       return;
     }
     if (i < 0 || game.turn !== i || byComputer(game.seats[i])) return;
@@ -313,6 +380,15 @@ export function createHost(opts) {
 
   // Away player's turn: "wait" | "turn" (computer plays this turn) | "until" (computer plays until they're back).
   function awayChoice(choice) {
+    if (drawPrompt && !awayPrompt && drawAway !== null && game) {
+      // An away player's open draw is holding up the others.
+      const seat = drawAway, id = game.seats[seat].id;
+      clearDrawAway();
+      if (choice === "until") standIn.add(id);
+      else if (choice === "turn") wanted.add(seat);
+      changed();
+      return;
+    }
     const s = current(); if (!s) return;
     awayPrompt = false;
     if (choice === "until") standIn.add(s.id);
@@ -324,8 +400,8 @@ export function createHost(opts) {
   function snapshot() {
     return {
       screen, seats: seats.map((s) => ({ ...s, away: isAway(s) })), settings, teamsPref, sides: sides(), message,
-      game, aim, awayPrompt, screenless, deadline, online: [...online], standIn: [...standIn],
-      awaySeat: current() && isAway(current()) ? current() : null, problem: screen === "lobby" ? startProblem() : null,
+      game, aim, awayPrompt: awayPrompt || drawPrompt, screenless, deadline, online: [...online], standIn: [...standIn],
+      awaySeat: awaySeatNow(), awayDraw: !awayPrompt && drawPrompt, wanted: [...wanted], problem: screen === "lobby" ? startProblem() : null,
     };
   }
 

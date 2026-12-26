@@ -325,7 +325,7 @@ function renderGame(s) {
 
   $("players").innerHTML = g.seats.map((p, i) => {
     const away = p.kind === "phone" && !s.online.includes(p.id);
-    const owes = g.manualDraw && g.owed && g.owed.includes(i) && !g.over;
+    const owes = g.manualDraw && g.owed && g.owed.includes(i) && !g.over && p.kind !== "cpu" && !s.standIn.includes(p.id) && !s.wanted.includes(i);
     const badge = owes ? `<span class="badge draw">Hasn't drawn</span>` : p.kind === "cpu" ? `<span class="badge">${cap(p.level)}</span>` : s.standIn.includes(p.id) ? `<span class="badge">Computer playing</span>` : away ? `<span class="badge away">Away</span>` : "";
     return `<div class="pl${i === g.turn && !g.over ? " now" : ""}">${avatar(p.team, p.name)}<span class="nm">${esc(p.name)}</span>${badge}` +
       `<span class="cnt">${g.hands[i].length} cards</span>${g.tops[i] ? cardBox(g.tops[i], "mini") : '<div class="pc mini none"></div>'}</div>`;
@@ -401,9 +401,11 @@ function openSettings() {
 
 function openAwayMenu(s) {
   const who = s.awaySeat ? esc(s.awaySeat.name) : "This player";
-  menu = { kind: "away", title: who + " is away", text: "Their phone has disconnected. They can rejoin with the code at any time.", items: [
+  const draw = !!s.awayDraw; // their card to draw is holding up everyone else's draw
+  menu = { kind: "away", title: who + " is away", text: draw ? "They still have a card to draw, so the next draws wait for them. They can rejoin with the code at any time."
+    : "Their phone has disconnected. They can rejoin with the code at any time.", items: [
     { label: "Keep waiting", act: () => { host.awayChoice("wait"); menu = null; } },
-    { label: "Computer plays this turn", act: () => { host.awayChoice("turn"); menu = null; } },
+    { label: draw ? "Computer draws for them now" : "Computer plays this turn", act: () => { host.awayChoice("turn"); menu = null; } },
     { label: "Computer plays until " + who + " is back", act: () => { host.awayChoice("until"); menu = null; } },
   ], i: 0 };
 }

@@ -35,6 +35,7 @@ const where = () => (screenless ? "the host" : "the TV");
 function show(name) {
   for (const s of ["join", "lobby", "hostlobby", "game"]) $(s).classList.toggle("on", s === name);
   if (name === "join" || name === "hostlobby") setPad("off");
+  if (name !== "game") { $("pad").classList.remove("manual"); document.body.classList.remove("manual"); }
 }
 
 // The controller under the hand. Modes:
@@ -242,7 +243,17 @@ function render() {
   const remote = st.remote && !screenless;
   setPad(screenless ? "off" : aiming ? "aim" : remote && st.tvMenu ? "remote" : pub.over ? "off" : remote ? "menu" : "dim");
   $("handwrap").style.display = pub.over ? "none" : "";
-  $("drawbtn").classList.toggle("on", !!me.canDraw && !pub.over);
+  // Manual draw: the Draw button is always there in these games, enabled only while you may draw.
+  const manual = !!pub.manualDraw && !pub.over;
+  const canDraw = !!me.canDraw && !me.drawPending && manual;
+  document.body.classList.toggle("manual", manual);
+  $("pad").classList.toggle("manual", manual && !screenless);
+  for (const b of [$("drawbtn"), $("drawpad")]) {
+    b.disabled = !canDraw;
+    b.classList.toggle("ready", canDraw);
+  }
+  $("drawpad").textContent = me.drawPending ? "Wait" : "Draw";
+  $("drawbtn").textContent = me.drawPending ? "Drawing…" : "Draw a card";
 
   const canSwap = mine && !pub.swapped;
   const sel = aiming ? pub.aim.card : null;
@@ -255,7 +266,8 @@ function render() {
   }).join("");
   $("passbox").classList.toggle("on", mine && me.plays === 0 && !pub.over);
   let hint = "";
-  if (!pub.over && me.canDraw && !aiming) hint = "Draw your card before the next player draws theirs, or it's lost.";
+  if (!pub.over && me.drawPending) hint = "Your card comes in a moment: the player before you has a few seconds to draw first.";
+  else if (!pub.over && me.canDraw && !aiming) hint = "Press Draw. Once the next player draws, a card you haven't drawn is lost.";
   else if (!pub.over) {
     if (aiming) hint = aimHelp(sel) + (screenless ? " Tap a lit square." : " Use the pad, then Place.");
     else if (mine) hint = me.plays === 0 ? "None of your cards can be played." : screenless ? "Tap a card to see where it goes." : "Tap a card to play it. Its squares light up on the TV.";
@@ -318,8 +330,8 @@ function renderHostBox(pub) {
   const s = host.snapshot();
   let html = "";
   if (s.awayPrompt && s.awaySeat) {
-    html = `<div class="box"><b>${esc(s.awaySeat.name)} is away</b><button data-h="wait">Keep waiting</button>` +
-      `<button data-h="turn">Computer plays this turn</button><button data-h="until">Computer plays until they're back</button></div>`;
+    html = `<div class="box"><b>${esc(s.awaySeat.name)} is away${s.awayDraw ? " with a card to draw" : ""}</b><button data-h="wait">Keep waiting</button>` +
+      `<button data-h="turn">${s.awayDraw ? "Computer draws for them now" : "Computer plays this turn"}</button><button data-h="until">Computer plays until they're back</button></div>`;
   } else if (pub.over) {
     html = `<div class="box"><button class="primary" data-h="again">Play again</button><button data-h="lobby">Back to the lobby</button></div>`;
   } else {
@@ -447,7 +459,7 @@ $("backbtn").addEventListener("click", () => {
   if (padMode === "remote" || padMode === "menu") send({ t: "key", k: "back" });
   else if (padMode === "aim") send({ t: "back" });
 });
-$("drawbtn").addEventListener("click", () => { play("pick"); if (navigator.vibrate) navigator.vibrate(20); send({ t: "draw" }); });
+for (const b of [$("drawbtn"), $("drawpad")]) b.addEventListener("click", () => { play("pick"); if (navigator.vibrate) navigator.vibrate(20); send({ t: "draw" }); });
 $("passbtn").addEventListener("click", () => { if (!st) return; play("click"); send({ t: "pass", n: st.pub.n }); });
 $("quitbtn").addEventListener("click", () => { play("back"); send({ t: "quit" }); if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
 $("sitbtn").addEventListener("click", () => { play("click"); send({ t: "sit", name: store.get("name") }); });
@@ -491,6 +503,7 @@ if (params.get("demo")) {
       aim: d === "aim" || d === "board" ? { card: "7H", targets: [28], spots: [28, 61], cell: 28 } : d === "wait" ? { card: "7H" } : null },
     me: { seat: 0, hand: ["7H", "JD", "QS", "2C", "JS", "TD", "5D"], dead: [false, false, false, true, false, false, false], myTurn: mine, team: 0, plays: 5, aiming: d === "aim" || d === "board", canDraw: d === "wait" } };
   if (d === "board") st.pub.board = "ordered";
+  st.pub.manualDraw = true;
   screenless = st.screenless;
   render();
 }

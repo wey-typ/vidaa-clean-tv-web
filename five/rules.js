@@ -215,9 +215,9 @@ export function play(state, seat, card, cell, rng = Math.random) {
     s.over = { winner: team };
     return s;
   }
-  // Computer players always draw straight away (which also closes older open draws, as anyone's draw does).
-  if (s.manualDraw && s.seats[seat].kind !== "cpu") { s.owed = (s.owed || []).filter((x) => x !== seat).concat(seat); }
-  else if (s.manualDraw) { s.owed = (s.owed || []).filter((x) => x !== seat).concat(seat); takeDraw(s, seat, rng); }
+  // Manual draw: everyone's draw opens here, computers' too. The host decides when each draw happens
+  // (computers at once, people when they press Draw, with a short grace for the player before).
+  if (s.manualDraw) s.owed = (s.owed || []).filter((x) => x !== seat).concat(seat);
   else drawInto(s, seat, rng);
   advance(s);
   return s;
