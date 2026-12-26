@@ -110,8 +110,10 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
       if (first.list) Object.assign(vars, { listType: "playlist", list: first.list });
       st.list = !!first.list;
       armStartCheck();
+      const opts = { width: SIZE, height: SIZE, playerVars: vars };
+      if (!first.list) opts.videoId = first.video; // the key must be absent, not undefined, for a playlist
       player = new YT.Player("ytm-player", {
-        width: SIZE, height: SIZE, videoId: first.list ? undefined : first.video, playerVars: vars,
+        ...opts,
         events: {
           onReady: () => {
             ready = true;
