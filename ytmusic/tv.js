@@ -56,7 +56,7 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
     box = document.createElement("div");
     box.id = "ytm-box"; box.className = corner;
     box.innerHTML = `<div id="ytm-info"><span id="ytm-title"></span><small id="ytm-author"></small>` +
-      `<small class="tap">Press OK on the remote to start the music</small></div><div id="ytm-frame"><div id="ytm-player"></div></div>`;
+      `<small class="tap">An ad may be playing. Nothing? Press OK on the remote</small></div><div id="ytm-frame"><div id="ytm-player"></div></div>`;
     document.body.appendChild(box);
   }
 
@@ -88,7 +88,8 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
     armStartCheck();
   }
 
-  // Not playing a few seconds after a link: the TV may be holding back sound until someone presses the remote.
+  // Not playing a few seconds after a link: usually a YouTube ad (no ads with Premium), or the TV holding back sound
+  // until someone presses the remote.
   function armStartCheck() {
     clearTimeout(startTimer);
     startTimer = setTimeout(() => { if (st.on && !st.playing) { st.blocked = true; publish(); } }, 4000);

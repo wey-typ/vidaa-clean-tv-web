@@ -53,7 +53,7 @@ export function createPhoneMusic({ send }) {
     else if (!on) line.textContent = "Nothing playing";
     else {
       line.textContent = st.title || (st.playing ? "Playing" : "Starting…");
-      sub.textContent = st.blocked ? "The TV is waiting for someone to press OK on the remote." : st.author || "";
+      sub.textContent = st.blocked ? "A YouTube ad may be playing first. If nothing plays, press OK on the TV remote." : st.author || "";
     }
     $("ytmp-now").append(line, sub);
     $("ytmp-err").textContent = (st && st.error) || "";
