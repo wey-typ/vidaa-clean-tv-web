@@ -467,7 +467,13 @@
   }
 
   // ---------- menus ----------
-  function crowdRow(y, n, t) { for (let i = 0; i < n; i++) { c.save(); c.translate(60 + i * 1480 / (n - 1), y + Math.max(0, Math.sin(t * 2 + i * 1.9)) * -7); c.scale(1.5, 1.5); A.character(c, i % 7 === 3 ? 'suit' : 'bot', '#D98A1F', 0, 2, 0, 0); c.restore(); } }
+  // Characters at 1.5 size, copied from the sprite cache: drawing them afresh every frame is too slow on a TV.
+  function figure(kind, col, x, y, alpha) {
+    const s = A.sprite(kind, col, 0, 2, 0, false, 1.5 * R);
+    if (alpha !== undefined) c.globalAlpha = alpha;
+    c.drawImage(s, x - 57, y - 108, s.width / R, s.height / R); c.globalAlpha = 1;
+  }
+  function crowdRow(y, n, t) { for (let i = 0; i < n; i++) figure(i % 7 === 3 ? 'suit' : 'bot', '#D98A1F', 60 + i * 1480 / (n - 1), y + Math.max(0, Math.sin(t * 2 + i * 1.9)) * -7); }
   // The QR code is hundreds of squares, too slow to draw every frame on a TV, so it is drawn once into its own canvas.
   let qrImg = null, qrFor = '';
   function qrBox(x, y, size) {
@@ -509,7 +515,7 @@
     if (!(skip & 2)) for (let i = 0; i < players.length; i++) {
       const x = 80 + (i % 5) * 198, y = 272 + Math.floor(i / 5) * 160, p = players[i]; box(c, x, y, 186, 148, 20, p ? '#fff' : 'rgba(255,255,255,.4)', INK, p ? 4 : 2);
       if (p) {
-        c.save(); c.translate(x + 93, y + 94 + Math.sin(phaseT * 4 + i) * 2); c.scale(1.5, 1.5); c.globalAlpha = p.conn ? 1 : 0.4; A.character(c, 'me', G.COLORS[i], 0, 2, 0, 0); c.restore();
+        figure('me', G.COLORS[i], x + 93, y + 94 + Math.sin(phaseT * 4 + i) * 2, p.conn ? 1 : 0.4);
         text(c, p.name, x + 93, y + 113, 26, INK); text(c, p.conn ? (p.rtt ? 'signal ' + Math.max(1, Math.round(p.rtt / 2)) + ' ms' : 'connected') : 'reconnecting…', x + 93, y + 135, 17, '#4A5262', 'center', BODY);
       } else text(c, 'Join', x + 93, y + 76, 32, 'rgba(30,36,48,.45)');
     }
