@@ -225,7 +225,7 @@
   let qr = null, onNetwork = true;
   function info() {
     joinUrl = new URL('pad.html', location.href.split(/[?#]/)[0]).href;
-    qr = window.qrcode(0, 'M'); qr.addData(joinUrl + '?c=' + code); qr.make();
+    qr = window.qrcode(0, 'M'); qr.addData(joinUrl + '?c=' + code); qr.make(); qrFor = '';
   }
   connect();
 
@@ -466,10 +466,18 @@
 
   // ---------- menus ----------
   function crowdRow(y, n, t) { for (let i = 0; i < n; i++) { c.save(); c.translate(60 + i * 1480 / (n - 1), y + Math.max(0, Math.sin(t * 2 + i * 1.9)) * -7); c.scale(1.5, 1.5); A.character(c, i % 7 === 3 ? 'suit' : 'bot', '#D98A1F', 0, 2, 0, 0); c.restore(); } }
+  // The QR code is hundreds of squares, too slow to draw every frame on a TV, so it is drawn once into its own canvas.
+  let qrImg = null, qrFor = '';
   function qrBox(x, y, size) {
     box(c, x, y, size, size, 18, '#fff', INK, 5); if (!qr) return;
-    const n = qr.getModuleCount(), m = (size - 44) / n; c.fillStyle = '#000';
-    for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) if (qr.isDark(r, q)) c.fillRect(x + 22 + q * m, y + 22 + r * m, m + 0.6, m + 0.6);
+    const n = qr.getModuleCount(), m = (size - 44) / n, key = code + '|' + R + '|' + size;
+    if (qrFor !== key || !qrImg) {
+      qrImg = qrImg || document.createElement('canvas'); qrImg.width = qrImg.height = Math.ceil((size - 44) * R);
+      const q2 = qrImg.getContext('2d'); q2.setTransform(R, 0, 0, R, 0, 0); q2.fillStyle = '#fff'; q2.fillRect(0, 0, size, size); q2.fillStyle = '#000';
+      for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) if (qr.isDark(r, q)) q2.fillRect(q * m, r * m, m + 0.6, m + 0.6);
+      qrFor = key;
+    }
+    c.drawImage(qrImg, x + 22, y + 22, size - 44, size - 44);
   }
   function lobby() {
     c.fillStyle = '#F7B92B'; c.fillRect(0, 0, W, H); text(c, 'Unfindable', 80, 120, 150, INK, 'left');
