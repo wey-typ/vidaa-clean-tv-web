@@ -166,6 +166,10 @@
   // The room code stays the same if the TV page reloads, so phones find it again by themselves.
   function newCode() { code = window.Relay.randomCode(); try { sessionStorage.setItem('room', code); } catch (e) { /* storage off */ } }
   try { code = window.Relay.cleanCode(sessionStorage.getItem('room')); } catch (e) { code = ''; }
+  // Test hook, only for scripts: ?test turns it on, ?room=ABCD fixes the code so a script knows where to find the TV.
+  const testMode = /[?&]test(&|=|$)/.test(location.search);
+  const fixedRoom = testMode && window.Relay.cleanCode((location.search.match(/[?&]room=([^&]*)/) || [])[1]);
+  if (fixedRoom) code = fixedRoom;
   if (!code) newCode();
   let inUse = 0;
   function connect() {
@@ -180,15 +184,42 @@
         const conn = connFor(m.from), d = m.data;
         if (d.t === 'in') { if (Array.isArray(d.b)) input(conn, Uint8Array.from(d.b), 0, false); return; }
         if (d.t === 'ka') return;
+        if (d.t === 'probe') { if (testMode) probe(m.from, d); return; }
         message(conn, d);
       },
       // Another screen holds this code (or an old copy of this page has not let go yet): wait a little, then take a new one.
       onRefused: function (c) {
-        if (c === 4009 && ++inUse > 3) { newCode(); setTimeout(connect, 0); return false; }
+        if (c === 4009 && ++inUse > 3 && !fixedRoom) { newCode(); setTimeout(connect, 0); return false; }
         return true;
       },
       onClose: function () { online = false; Object.keys(byConn).forEach(function (k) { leave(+k, false); }); }
     });
+  }
+  // Answers a test script: frame rate, or a JPEG of the canvas sent in pieces under the relay's 16 KB limit.
+  let snapping = false;
+  function probe(to, d) {
+    const reply = function (o) { o.t = 'probe'; o.k = d.k; o.id = d.id; return link && link.send({ to: to, data: o }); };
+    if (d.k === 'stats') {
+      const avg = frames.length ? frames.reduce(function (a, b) { return a + b; }, 0) / frames.length : 0;
+      const sorted = frames.slice().sort(function (a, b) { return a - b; });
+      return reply({ fps: avg ? +(1000 / avg).toFixed(1) : 0, worst: +(sorted[sorted.length - 1] || 0).toFixed(1), drawMs: +drawMs.toFixed(2),
+        tier: tier, px: cv.width, view: [window.innerWidth, window.innerHeight, window.devicePixelRatio || 1], phase: phase,
+        players: list().map(function (p) { return { name: p.name, on: !!p.conn, direct: performance.now() - (p.direct || 0) < 1000, rtt: p.rtt }; }),
+        sound: ac ? ac.state : 'none', ua: navigator.userAgent });
+    }
+    if (d.k === 'snap' && !snapping) {
+      snapping = true;
+      let url = '';
+      try { url = cv.toDataURL('image/jpeg', Math.min(0.9, Math.max(0.3, +d.q || 0.6))); } catch (e) { snapping = false; return reply({ error: String(e) }); }
+      const size = 12000, n = Math.ceil(url.length / size);
+      let i = 0;
+      (function next() {
+        if (!link) { snapping = false; return; }
+        if (link.buffered() > 64000) return setTimeout(next, 40);
+        reply({ i: i, n: n, d: url.slice(i * size, (i + 1) * size) });
+        if (++i < n) setTimeout(next, 15); else snapping = false;
+      })();
+    }
   }
   let qr = null, onNetwork = true;
   function info() {
@@ -514,8 +545,9 @@
       // If even the smallest picture is no faster, the screen itself is slow (30 Hz), so go back to full quality.
       slow = 0; if (tier < TIERS.length - 1) tier++; else { tier = 0; fixed = true; } resize();
     } }
+    if (raw < 1000) { frames.push(raw); if (frames.length > 120) frames.shift(); }
     if (debug) {
-      frames.push(raw); if (frames.length > 60) frames.shift(); const avg = frames.reduce(function (a, b) { return a + b; }, 0) / frames.length;
+      const avg = frames.reduce(function (a, b) { return a + b; }, 0) / frames.length;
       box(c, 10, 10, 640, 40 + 28 * list().length, 8, 'rgba(0,0,0,.8)'); text(c, Math.round(1000 / avg) + ' fps   draw ' + drawMs.toFixed(1) + ' ms   ' + cv.width + 'px', 24, 32, 20, '#fff', 'left', 'monospace');
       list().forEach(function (p, i) { const g = (p.gaps || []).slice().sort(function (a, b) { return a - b; }); text(c, p.name + '  one-way ~' + (p.rtt / 2).toFixed(1) + ' ms  ' + (t - (p.direct || 0) < 1000 ? 'direct' : 'via server') + '  worst gap ' + (g.length ? g[g.length - 1].toFixed(0) : '-') + ' ms', 24, 60 + i * 28, 20, G.COLORS[p.slot], 'left', 'monospace'); });
     }
