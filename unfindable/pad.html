@@ -56,6 +56,8 @@ h2{font-size:24px;margin:14px 0 8px}
 @media (orientation:portrait){#run,#look{font-size:17px}#look small{font-size:15px}#punch{font-size:36px}}
 #tag{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;font-size:16px;pointer-events:none}
 #tag i{width:18px;height:18px;border-radius:50%;background:var(--me);margin-right:8px}
+/* YouTube Music button: top of the stick half, clear of the RUN/DISTRACT keys (shared module puts it top-right) */
+body #ytmp-btn{right:auto;left:calc(50% - 52px)}
 #opt{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));font-size:16px;min-height:44px;padding:6px 14px;background:#2B3344;color:#fff;border-color:#4A5262;z-index:3}
 #msg{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(30,36,48,.94);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:2;pointer-events:none}
 #msg.on{display:flex}#msg .big{font-size:44px;color:var(--me)}
@@ -83,4 +85,4 @@ h2{font-size:24px;margin:14px 0 8px}
   <button id="opt">Menu</button>
   <div id="sheet"><div><button id="cont">Keep playing</button><button id="stop">Stop this round for everyone</button><button id="leave2">Leave the game</button></div></div>
 </div>
-<script src="vendor/nosleep.js"></script><script src="sim.js"></script><script src="relay.js"></script><script src="pad.js?v=2"></script></body></html>
+<script src="vendor/nosleep.js"></script><script src="sim.js"></script><script src="relay.js"></script><script src="pad.js?v=3"></script></body></html>
