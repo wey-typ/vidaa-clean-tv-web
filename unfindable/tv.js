@@ -207,6 +207,7 @@
         players: list().map(function (p) { return { name: p.name, on: !!p.conn, direct: performance.now() - (p.direct || 0) < 1000, rtt: p.rtt }; }),
         sound: ac ? ac.state : 'none', ua: navigator.userAgent });
     }
+    if (d.k === 'tier') { tier = Math.max(0, Math.min(TIERS.length - 1, +d.v || 0)); fixed = true; slow = 0; resize(); frames.length = 0; return reply({ tier: tier, px: cv.width }); }
     if (d.k === 'snap' && !snapping) {
       snapping = true;
       let url = '';
@@ -435,7 +436,7 @@
       if (slots) for (let k = 0; k < 4; k++) { ell(c, sx + k * gap, sy, r, r, sim.got[i][k] ? '#fff' : '#151A24', '#59616E', 2); if (sim.got[i][k]) A.icon(c, sim.need[k], sx + k * gap, sy, r * 1.67); }
       for (let k = 0; k < ey; k++) A.eyes(c, x + (big ? (slots ? 248 : 98) : (slots ? 124 : 28)) + k * (big ? 42 : 36), sy, big ? 8.5 : 7.5);
       text(c, String(p.score), x + w - (big ? 32 : 22), big ? 857 : two ? 839 : 857, big ? 42 : 30, '#fff'); c.globalAlpha = 1;
-      if (!p.conn) text(c, 'reconnecting…', x + w / 2, 806, big ? 20 : 17, '#fff', 'center', BODY);
+      if (!p.conn) { box(c, x + w / 2 - (big ? 80 : 66), 788, big ? 160 : 132, 26, 13, INK); text(c, 'reconnecting…', x + w / 2, 802, big ? 20 : 17, '#fff', 'center', BODY); }
     });
   }
   function banner(s, col, sub) { box(c, 300, 300, 1000, sub ? 210 : 160, 30, '#fff', INK, 8); text(c, s, 800, sub ? 382 : 386, s.length > 24 ? 54 : 76, col); if (sub) text(c, sub, 800, 456, 34, '#4A5262', 'center', BODY); }
