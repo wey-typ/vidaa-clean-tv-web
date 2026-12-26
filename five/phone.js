@@ -7,6 +7,7 @@ import { qrSvg } from "./qr.js";
 import { createBoard } from "./phoneboard.js";
 import { TEAM, cardFace, cardWords, avatar, icon, esc, isWild, isSnuff } from "./look.js";
 import { play, unlock, setSound, setMusic } from "./sound.js";
+import { createPhoneMusic } from "../ytmusic/phone.js";
 
 // Any tap allows sound from then on.
 document.addEventListener("pointerdown", unlock, { capture: true });
@@ -165,7 +166,15 @@ let renderQueued = false;
 function queueRender() { if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } }
 
 // ---------- messages from the game ----------
+// YouTube Music on the TV: the music button appears once the TV says it can play music.
+let music = null;
 function onTv(d) {
+  if (d.t === "music") {
+    if (host) return; // phones-only game: no TV to play on
+    if (!music) music = createPhoneMusic({ send });
+    music.onState(d.st);
+    return;
+  }
   if (d.t === "oops") { play("nope"); flash(d.code === "no-squares" ? "That card has nowhere to go." : "That didn't work. Try again."); return; }
   if (d.t !== "state") return;
   st = d;

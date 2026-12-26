@@ -6,6 +6,7 @@ import { connect, randomCode } from "./net.js";
 import { qrSvg } from "./qr.js";
 import { TEAM, SUIT_COLOR, cardWords, cardFace, chip, avatar, icon, esc, isWild, isSnuff } from "./look.js";
 import { play, unlock, setSound, setMusic } from "./sound.js";
+import { createTvMusic } from "../ytmusic/tv.js";
 
 const $ = (id) => document.getElementById(id);
 const PHONE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
@@ -31,6 +32,13 @@ const saved = demo ? null : store.get("save");
 let renderQueued = false;
 const queueRender = () => { if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } };
 
+// YouTube Music chosen from the phones, in a small corner player. Our own tune pauses while it plays.
+let ytPlaying = false;
+const music = createTvMusic({
+  send: (data) => conn && conn.send({ to: "*", data }),
+  onPlaying: (v) => { if (v !== ytPlaying) { ytPlaying = v; queueRender(); } },
+});
+
 const host = createHost({
   send: (id, data) => conn && conn.send({ to: id, data }),
   save: (s) => { if (!demo) store.set("save", s); },
@@ -53,7 +61,11 @@ function startNetwork() {
     code, role: "tv",
     onState: (s) => { connState = s; queueRender(); },
     onReady: () => { refusals = 0; host.broadcast(); },
-    onMessage: (m) => host.onRelay(m),
+    onMessage: (m) => {
+      if (m.type === "msg" && music.handle(m.data)) return;
+      if (m.type === "join") music.resend();
+      host.onRelay(m);
+    },
     onRefused: (c) => {
       if (c !== 4009) return true;
       // The room is still held by our previous page (it closes within seconds), or by someone else.
@@ -93,7 +105,7 @@ let seatsSeen = 0, overTimer = null;
 function render() {
   const s = host.snapshot();
   setSound(s.settings.sound !== "off");
-  if (!demo) setMusic(s.settings.music !== "off");
+  if (!demo) setMusic(s.settings.music !== "off" && !ytPlaying);
   if (s.screen === "lobby" && s.seats.length > seatsSeen) sfx("join");
   seatsSeen = s.seats.length;
   if (s.screen === "lobby" && cells) { cells = null; turnShown = null; }
@@ -488,6 +500,7 @@ document.addEventListener("keydown", (e) => {
   if (laptop && e.keyCode === 8) return; // Backspace on a laptop shouldn't leave the game; Esc does
   const key = KEYS[e.keyCode];
   unlock(); // the first remote press allows sound
+  music.unlock();
   if (!key) return;
   e.preventDefault();
   press(key);
