@@ -86,6 +86,16 @@
     else if (d.t === 'buzz') { if (navigator.vibrate) navigator.vibrate(d.ms); }
     else if (d.t === 'full') { full = true; show(); }
     else if (d.t === 'moved') { moved = true; joined = false; if (link) link.close(); link = null; show(); }
+    else if (d.t === 'music') music(d.st);
+  }
+  // YouTube Music on the TV: the music button appears once the TV says it can play music.
+  let ytm = null, ytmLoading = null, ytmLast = null;
+  function music(state) {
+    ytmLast = state;
+    if (ytm) { ytm.onState(state); return; }
+    if (ytmLoading) return;
+    ytmLoading = import('../ytmusic/phone.js?v=1').then(function (mod) { ytm = mod.createPhoneMusic({ send: tell }); ytm.onState(ytmLast); })
+      .catch(function (e) { ytmLoading = null; console.error('ytmusic', e); });
   }
   function badCode() {
     joined = false; store.set('code', ''); $('code').style.display = ''; $('code').value = '';

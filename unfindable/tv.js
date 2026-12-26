@@ -11,8 +11,11 @@
   // ---------- canvas size. Drops resolution by itself if the TV cannot keep up ----------
   const TIERS = [1920, 1600, 1280, 960];
   let tier = 0, R = 1, bg = null, bgFor = null;
+  // While YouTube Music plays, its 200 × 200 player needs a free column on the right (YouTube forbids covering it).
+  const MUSIC_ROOM = 256;
   function resize() {
-    const iw = window.innerWidth, ih = window.innerHeight, w = Math.min(iw, ih * 16 / 9), h = w * 9 / 16;
+    const room = document.body.classList.contains('ytm-on') ? MUSIC_ROOM : 0;
+    const iw = window.innerWidth - room, ih = window.innerHeight, w = Math.min(iw, ih * 16 / 9), h = w * 9 / 16;
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.style.left = (iw - w) / 2 + 'px'; cv.style.top = (ih - h) / 2 + 'px';
     const px = Math.max(640, Math.min(TIERS[tier], Math.round(w * (window.devicePixelRatio || 1))));
     if (cv.width !== px) { cv.width = px; cv.height = Math.round(px * 9 / 16); }
@@ -179,13 +182,14 @@
       role: 'tv', code: code,
       onOpen: function () { online = true; inUse = 0; info(); },
       onMessage: function (m) {
-        if (m.type === 'join') return;                       // the phone says hello itself
+        if (m.type === 'join') { if (ytm) ytm.resend(); return; }   // the phone says hello itself
         if (m.type === 'leave') { if (connOf[m.from]) message(connOf[m.from], { t: 'bye' }); return; }
         if (m.type !== 'msg' || !m.data) return;
         const conn = connFor(m.from), d = m.data;
         if (d.t === 'in') { if (Array.isArray(d.b)) input(conn, Uint8Array.from(d.b), 0, false); return; }
         if (d.t === 'ka') return;
         if (d.t === 'probe') { if (testMode) probe(m.from, d); return; }
+        if (d.t === 'music') { if (ytm) ytm.handle(d); return; }
         message(conn, d);
       },
       // Another screen holds this code (or an old copy of this page has not let go yet): wait a little, then take a new one.
@@ -239,6 +243,22 @@
     } catch (e) { ac = null; }
   }
   ['keydown', 'pointerdown', 'click'].forEach(function (k) { document.addEventListener(k, audio); });
+
+  // ---------- YouTube Music, chosen from the phones (shared player in ../ytmusic/) ----------
+  // Our own beat (Nightclub, Gym) stops while YouTube plays; the game's sound effects stay on.
+  let ytm = null, ytPlaying = false, ytOn = false;
+  import('../ytmusic/tv.js?v=1').then(function (mod) {
+    ytm = mod.createTvMusic({
+      send: function (data) { if (link) link.send({ to: '*', data: data }); },
+      onPlaying: function (v) {
+        ytPlaying = v;
+        const on = document.body.classList.contains('ytm-on');
+        if (on !== ytOn) { ytOn = on; resize(); }
+      }
+    });
+    ytm.resend();
+  }).catch(function (e) { console.error('ytmusic', e); });
+  document.addEventListener('keydown', function () { if (ytm) ytm.unlock(); });
   audio();
   function tone(f, f2, len, vol, type, at) {
     if (!ac || ac.state !== 'running') return;
@@ -266,7 +286,7 @@
   function sfx(k) { if (SFX[k]) SFX[k](); }
   let beatN = 0;
   function music() {
-    if (!sim || (sim.a.id !== 'club' && sim.a.id !== 'gym') || sim.ending >= 0 || (sim.a.id === 'gym' && sim.count)) return;
+    if (ytPlaying || !sim || (sim.a.id !== 'club' && sim.a.id !== 'gym') || sim.ending >= 0 || (sim.a.id === 'gym' && sim.count)) return;
     const n = Math.floor(sim.t / (sim.a.id === 'club' ? sim.beat / 6 : 0.25));
     if (n === beatN) return;
     beatN = n; if (n % 2 === 0) sfx('kick'); else sfx('hat');
