@@ -197,7 +197,7 @@
     });
   }
   // Answers a test script: frame rate, or a JPEG of the canvas sent in pieces under the relay's 16 KB limit.
-  let snapping = false;
+  let snapping = false, skip = 0;   // skip: test-only switch that leaves parts of the lobby out, to time them
   function probe(to, d) {
     const reply = function (o) { o.t = 'probe'; o.k = d.k; o.id = d.id; return link && link.send({ to: to, data: o }); };
     if (d.k === 'stats') {
@@ -208,6 +208,7 @@
         players: list().map(function (p) { return { name: p.name, on: !!p.conn, direct: performance.now() - (p.direct || 0) < 1000, rtt: p.rtt }; }),
         sound: ac ? ac.state : 'none', ua: navigator.userAgent });
     }
+    if (d.k === 'skip') { skip = +d.v || 0; frames.length = 0; return reply({ skip: skip }); }
     if (d.k === 'tier') { tier = Math.max(0, Math.min(TIERS.length - 1, +d.v || 0)); fixed = true; slow = 0; resize(); frames.length = 0; return reply({ tier: tier, px: cv.width }); }
     if (d.k === 'snap' && !snapping) {
       snapping = true;
@@ -504,8 +505,8 @@
     return lobbyImg;
   }
   function lobby() {
-    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lobbyStill(), 0, 0); c.setTransform(R, 0, 0, R, 0, 0);
-    for (let i = 0; i < players.length; i++) {
+    if (skip & 8) { c.fillStyle = '#F7B92B'; c.fillRect(0, 0, W, H); } else { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lobbyStill(), 0, 0); c.setTransform(R, 0, 0, R, 0, 0); }
+    if (!(skip & 2)) for (let i = 0; i < players.length; i++) {
       const x = 80 + (i % 5) * 198, y = 272 + Math.floor(i / 5) * 160, p = players[i]; box(c, x, y, 186, 148, 20, p ? '#fff' : 'rgba(255,255,255,.4)', INK, p ? 4 : 2);
       if (p) {
         c.save(); c.translate(x + 93, y + 94 + Math.sin(phaseT * 4 + i) * 2); c.scale(1.5, 1.5); c.globalAlpha = p.conn ? 1 : 0.4; A.character(c, 'me', G.COLORS[i], 0, 2, 0, 0); c.restore();
@@ -513,9 +514,9 @@
       } else text(c, 'Join', x + 93, y + 76, 32, 'rgba(30,36,48,.45)');
     }
     const n = list().length, a = set.arena === 'random' ? 'Random arena' : G.BY_ID[set.arena].name;
-    box(c, 80, 600, 980, 92, 24, INK); text(c, 'First to ' + set.target + '   ·   ' + a + (set.expert ? '   ·   Expert' : ''), 570, 647, 40, '#fff');
+    if (!(skip & 4)) box(c, 80, 600, 980, 92, 24, INK); if (!(skip & 4)) text(c, 'First to ' + set.target + '   ·   ' + a + (set.expert ? '   ·   Expert' : ''), 570, 647, 40, '#fff');
     text(c, !online ? 'Connecting to the game server…' : n === 0 ? 'Waiting for players' : n === 1 ? 'Start to practise, or wait for a rival' : 'Press Start on any phone', 1335, 672, 30, INK, 'center', BODY);
-    crowdRow(850, 15, phaseT);
+    if (!(skip & 1)) crowdRow(850, 15, phaseT);
   }
   function scores(win) {
     c.fillStyle = win ? G.COLORS[champion] : '#F7B92B'; c.fillRect(0, 0, W, H);
