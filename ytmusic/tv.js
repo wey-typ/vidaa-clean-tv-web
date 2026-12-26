@@ -121,7 +121,7 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
           onStateChange: onState, onError,
         },
       });
-    } catch { st.error = "YouTube didn't load"; publish(); }
+    } catch (e) { console.error("ytmusic:", e && e.message); st.error = "YouTube didn't load"; publish(); }
   }
 
   function stop() {
