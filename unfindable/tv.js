@@ -443,10 +443,13 @@
     c.fillStyle = '#F7B92B'; c.fillRect(0, 0, W, H); text(c, 'Unfindable', 80, 120, 150, INK, 'left');
     text(c, 'Find the humans in the crowd. Punch them before they find you.', 86, 222, 33, INK, 'left', BODY);
     qrBox(1170, 36, 330); text(c, 'Scan to join', 1335, 400, 46, INK);
-    text(c, onNetwork ? 'or open this on your phone' : 'No Wi-Fi found. Connect this computer first', 1335, 440, 24, onNetwork ? INK : '#A3151A', 'center', BODY);
-    text(c, joinUrl.replace(/^https?:\/\//, '').replace(/\/pad\.html$/, '/pad'), 1335, 476, 26, INK, 'center', BODY);
+    // The address is long, so it goes on two lines: the site, then the page.
+    const addr = joinUrl.replace(/^https?:\/\//, '').replace(/\/pad\.html$/, '/pad'), cut = addr.lastIndexOf('/', addr.length - 5);
+    text(c, 'or open this on your phone', 1335, 434, 22, INK, 'center', BODY);
+    text(c, addr.slice(0, cut + 1), 1335, 462, 20, INK, 'center', BODY);
+    text(c, addr.slice(cut + 1), 1335, 488, 24, INK, 'center', BODY);
     for (let i = 0; i < 4; i++) { box(c, 1183 + i * 78, 504, 68, 84, 14, '#fff', INK, 5); text(c, code.charAt(i), 1217 + i * 78, 549, 60, INK); }
-    text(c, 'Use the same Wi-Fi as this game', 1335, 616, 22, INK, 'center', BODY);
+    text(c, 'Wi-Fi or mobile data both work', 1335, 616, 22, INK, 'center', BODY);
     for (let i = 0; i < players.length; i++) {
       const x = 80 + (i % 5) * 198, y = 272 + Math.floor(i / 5) * 160, p = players[i]; box(c, x, y, 186, 148, 20, p ? '#fff' : 'rgba(255,255,255,.4)', INK, p ? 4 : 2);
       if (p) {
