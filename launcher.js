@@ -1,5 +1,4 @@
 export const TILES = [
-  { id: "youtube", label: "YouTube" },
   { id: "airplay", label: "AirPlay" },
   { id: "browser", label: "Browser" },
   { id: "five", label: "Five Alight" },
@@ -37,7 +36,6 @@ function home(s, key) {
   }
   if (key !== "ok") return { state: s, action: null };
   const id = TILES[s.focus].id;
-  if (id === "youtube") return { state: s, action: { type: "navigate", url: "https://www.youtube.com/tv" } };
   if (id === "airplay") return { state: { ...s, screen: "airplay" }, action: null };
   if (id === "five") return { state: s, action: { type: "navigate", url: FIVE_URL } };
   return { state: s, action: { type: "openBrowser" } };
