@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Unfindable controller</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1E2430">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23F7B92B%27/%3E%3Ccircle cx=%2711%27 cy=%2716%27 r=%276%27 fill=%27%23fff%27 stroke=%27%231E2430%27/%3E%3Ccircle cx=%2721%27 cy=%2716%27 r=%276%27 fill=%27%23fff%27 stroke=%27%231E2430%27/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Lilita One";src:url(vendor/lilita.woff2) format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(vendor/hyper.woff2) format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible";src:url(vendor/hyperb.woff2) format("woff2");font-weight:700}
+:root{--ink:#1E2430;--soft:#4A5262;--bg:#E4E8E9;--me:#F7B92B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--ink);font:18px/1.35 "Atkinson Hyperlegible",Verdana,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+body{position:fixed;top:0;left:0;right:0;bottom:0}
+h1,h2,button,.big{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400}
+button{font-size:20px;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;min-height:48px;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:4px solid #2F5FE0;outline-offset:2px}
+button:active{transform:translateY(2px)}
+.s{position:absolute;top:0;left:0;right:0;bottom:0;display:none;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.s.on{display:block}
+#join,#wait{background:var(--me);text-align:center}
+#join.on,#wait.on{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#join h1{font-size:52px;line-height:1;margin:0 0 6px}#join p{margin:0 0 16px}
+#name,#code{font:700 24px "Atkinson Hyperlegible",sans-serif;text-align:center;width:min(320px,90%);padding:12px;border:3px solid var(--ink);border-radius:14px;margin-bottom:12px;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+#code{letter-spacing:4px;text-transform:uppercase}#err{color:#8E1015;font-weight:700;margin:0 0 8px!important}#err:empty{display:none}
+#go{background:var(--ink);color:#fff;font-size:30px;width:min(320px,90%);padding:14px}
+#wait h2{font-size:34px;margin:0 0 8px}#wait p{margin:0;max-width:34ch}
+
+#menu{background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:110px}
+.you{display:flex;align-items:center;justify-content:space-between;background:var(--me);color:#fff;border-radius:14px;padding:10px 16px;margin-bottom:12px;font-size:20px}
+.you .big{font-size:28px}.dark{color:var(--ink)}
+#res{display:flex;flex-wrap:wrap;margin:0 -4px 8px}#res div{flex:1 1 40%;margin:4px;background:#fff;border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;border-left:10px solid}
+h2{font-size:24px;margin:14px 0 8px}
+#arenas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-gap:8px}
+#arenas button{text-align:left;font-size:19px;line-height:1.1;touch-action:pan-y}#arenas small{display:block;font:15px/1.25 "Atkinson Hyperlegible",sans-serif;color:var(--soft);margin-top:4px}
+#arenas button[aria-pressed=true]{background:var(--ink);color:#fff}#arenas button[aria-pressed=true] small{color:#D5DAE2}
+.row{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}.row small{display:block;color:var(--soft)}
+.row button{min-width:54px;touch-action:manipulation}#tv{font-size:30px;display:inline-block;width:56px;text-align:center}
+#exp[aria-pressed=true]{background:#2FA84F;color:#fff}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid #BCC4C8}
+#start{width:100%;font-size:30px;background:#2FA84F;color:#fff;padding:12px}
+.quiet{background:none;border-color:transparent;text-decoration:underline;font-size:18px;color:var(--soft)}
+
+@media (orientation:landscape){#join h1{font-size:36px}#join p{margin-bottom:8px}#name,#code{padding:8px;margin-bottom:8px}#go{padding:8px}#menu{padding-bottom:84px}#res div{flex:1 1 20%;padding:4px 10px}.you{padding:5px 16px;margin-bottom:8px}.bar{padding-top:7px;padding-bottom:max(7px,env(safe-area-inset-bottom))}#start{font-size:24px;padding:6px}h2{margin:8px 0 6px}}
+
+#pad{background:var(--ink);padding:0;color:#fff}
+#L{position:absolute;left:0;top:0;bottom:0;width:50%}
+#ring{position:absolute;width:156px;height:156px;margin:-78px 0 0 -78px;border-radius:50%;border:5px solid var(--me);background:rgba(255,255,255,.06);left:50%;top:56%;opacity:.55}
+#nub{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;left:50%;top:50%;border-radius:50%;background:var(--me);will-change:transform}
+#L.on #ring{opacity:1}
+.k{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Lilita One",sans-serif;border:4px solid rgba(255,255,255,.25)}
+.k.on{filter:brightness(1.5)}
+#punch{right:0;bottom:0;width:50%;height:58%;background:#E5383B;font-size:44px;border-radius:40px 0 0 0;border-width:4px 0 0 4px;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) 0}
+#run,#look{top:0;height:42%;font-size:26px;border-width:0 0 0 4px;background:#2B3344;padding-top:env(safe-area-inset-top)}
+#run{right:25%;width:25%}#look{right:0;width:25%;background:#3A4668}#look small{font-size:18px;opacity:.85}
+#pad.nolook #look{display:none}#pad.nolook #run{right:0;width:50%}
+@media (orientation:portrait){#run,#look{font-size:17px}#look small{font-size:15px}#punch{font-size:36px}}
+#tag{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;font-size:16px;pointer-events:none}
+#tag i{width:18px;height:18px;border-radius:50%;background:var(--me);margin-right:8px}
+#opt{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));font-size:16px;min-height:44px;padding:6px 14px;background:#2B3344;color:#fff;border-color:#4A5262;z-index:3}
+#msg{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(30,36,48,.94);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:2;pointer-events:none}
+#msg.on{display:flex}#msg .big{font-size:44px;color:var(--me)}
+#sheet{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(10,12,18,.8);display:none;align-items:center;justify-content:center;z-index:5}
+#sheet.on{display:flex}#sheet div{display:flex;flex-direction:column;width:min(320px,90%)}#sheet button{margin:6px 0}
+</style></head><body>
+<div id="join" class="s on"><h1>Unfindable</h1><p>Your phone is the controller. Keep your eyes on the TV.</p>
+<input id="name" maxlength="10" placeholder="Your name" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your name"> <input id="code" maxlength="4" autocapitalize="characters" placeholder="4-letter code" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="4-letter code from the TV"><p id="err" role="alert"></p><button id="go">Join the game</button></div>
+<div id="wait" class="s"><h2 id="wt"></h2><p id="wp"></p></div>
+<div id="menu" class="s">
+  <div class="you" id="you"><span class="big" id="yn"></span><span id="ping"></span></div>
+  <div id="res"></div>
+  <h2>Pick the arena</h2><div id="arenas"></div>
+  <h2>Match</h2>
+  <div class="row"><span>Points to win</span><span><button id="tm" aria-label="Fewer points">−</button><span id="tv" class="big">10</span><button id="tp" aria-label="More points">+</button></span></div>
+  <div class="row"><span>Expert mode<small>No icons, and costumes stay on after a hit</small></span><button id="exp" aria-pressed="false">Off</button></div>
+  <p style="text-align:center"><button class="quiet" id="newm">Reset scores</button><button class="quiet" id="leave">Leave game</button></p>
+  <div class="bar"><button id="start">Start</button></div>
+</div>
+<div id="pad" class="s">
+  <div id="L"><div id="ring"><div id="nub"></div></div></div>
+  <div class="k" id="run">RUN</div><div class="k" id="look">DISTRACT<small id="eyes"></small></div><div class="k" id="punch">PUNCH</div>
+  <div id="tag"><i></i><span id="tn"></span></div>
+  <div id="msg"><div class="big" id="mt"></div><div id="mp"></div></div>
+  <button id="opt">Menu</button>
+  <div id="sheet"><div><button id="cont">Keep playing</button><button id="stop">Stop this round for everyone</button><button id="leave2">Leave the game</button></div></div>
+</div>
+<script src="vendor/nosleep.js"></script><script src="sim.js"></script><script src="relay.js"></script><script src="pad.js"></script></body></html>
