@@ -1,0 +1,53 @@
+Little World: credits
+
+Photos: Pexels (Pexels licence)
+cow: photo 32544179 by Vika Glitter, https://www.pexels.com/photo/32544179/
+cat: photo 40618277 by Jelena Kazak, https://www.pexels.com/photo/40618277/
+dog: photo 11553780 by Shivam Gurjar, https://www.pexels.com/photo/11553780/
+duck: photo 34442978 by Core DeltaV, https://www.pexels.com/photo/34442978/
+sheep: photo 20650701 by Boys in Bristol Photography, https://www.pexels.com/photo/20650701/
+horse: photo 31438471 by Жанна  Алимкулова, https://www.pexels.com/photo/31438471/
+pig: photo 37073013 by Keith Cassill, https://www.pexels.com/photo/37073013/
+chicken: photo 40729891 by Erwin Bosman, https://www.pexels.com/photo/40729891/
+elephant: photo 16052201 by chris clark, https://www.pexels.com/photo/16052201/
+lion: photo 33828263 by Regan Dsouza, https://www.pexels.com/photo/33828263/
+frog: photo 38744659 by Dmytro Koplyk, https://www.pexels.com/photo/38744659/
+bird: photo 28129618 by Enrique Hidalgo, https://www.pexels.com/photo/28129618/
+monkey: photo 32872859 by Marc Peeters, https://www.pexels.com/photo/32872859/
+fish: photo 4365565 by Chait Goli, https://www.pexels.com/photo/4365565/
+apple: photo 31665507 by SHOX ART, https://www.pexels.com/photo/31665507/
+strawberry: photo 934055 by Ylanite Koppens, https://www.pexels.com/photo/934055/
+bread: photo 5657400 by Cats Coming, https://www.pexels.com/photo/5657400/
+milk: photo 236010 by Pixabay, https://www.pexels.com/photo/236010/
+car: photo 14707081 by Efrem  Efre, https://www.pexels.com/photo/14707081/
+bus: photo 37183621 by Jaykumar Bherwani, https://www.pexels.com/photo/37183621/
+train: photo 41730244 by Angus Duncan, https://www.pexels.com/photo/41730244/
+plane: photo 36863382 by Drinu Cutajar, https://www.pexels.com/photo/36863382/
+boat: photo 35030757 by David Solce, https://www.pexels.com/photo/35030757/
+bike: photo 13246520 by Magda Ehlers, https://www.pexels.com/photo/13246520/
+tree: photo 38079780 by Thomas P, https://www.pexels.com/photo/38079780/
+flower: photo 36632870 by Sóc Năng Động, https://www.pexels.com/photo/36632870/
+banana: photo 12969325 by Atlantic Ambience, https://www.pexels.com/photo/12969325/
+egg: photo 8858698 by Ron Lach, https://www.pexels.com/photo/8858698/
+
+Sounds from ESC-50 by Karol J. Piczak (CC BY-NC 3.0, non-commercial use), shortened and levelled:
+- [1-16568-A.ogg]: clip derived from TwoCows.wav (http://www.freesound.org/people/acclivity/sounds/16568/) by acclivity [CC-BY-NC]
+- [2-69131-A.ogg]: clip derived from cat.mp3 (http://www.freesound.org/people/milton./sounds/69131/) by milton. [CC-BY-NC]
+- [3-163459-A.ogg]: clip derived from LBS_FX DOG Small Alert Bark001.wav (http://www.freesound.org/people/LittleBigSounds/sounds/163459/) by LittleBigSounds [CC0]
+- [1-57795-A.ogg]: clip derived from 1202_sheep_and_goats.wav (http://www.freesound.org/people/reinsamba/sounds/57795/) by reinsamba [CC-BY]
+- [2-158746-C.ogg]: clip derived from A pig grunting, grumbling and falling asleep (France, Limousin) (http://www.freesound.org/people/felix.blume/sounds/158746/) by felix.blume [CC0]
+- [2-76868-A.ogg]: clip derived from 01170 village hen 4.wav (http://www.freesound.org/people/Robinhood76/sounds/76868/) by Robinhood76 [CC-BY-NC]
+- [1-15689-A.ogg]: clip derived from tree frog.wav (http://www.freesound.org/people/reinsamba/sounds/15689/) by reinsamba [CC-BY]
+- [4-159609-B.ogg]: clip derived from Sylvia communis (slavka gray). (http://www.freesound.org/people/urupin/sounds/159609/) by urupin [CC-BY]
+- [4-178402-A.ogg]: clip derived from honk2.mp3 (http://www.freesound.org/people/genel/sounds/178402/) by genel [CC0]
+- [2-98866-A.ogg]: clip derived from fatalbertpassseafair09.mp3 (http://www.freesound.org/people/simav8r/sounds/98866/) by simav8r [CC-Sampling+]
+- [1-17367-A.ogg]: clip derived from unlocki door to mod rain.wav (http://www.freesound.org/people/cognito%20perceptu/sounds/17367/) by cognito perceptu [CC0]
+
+Sounds from Wikimedia Commons, shortened and levelled:
+- Anas platyrhynchos - Mallard - XC62258.ogg (CC BY-SA 3.0)
+- Lion raring-sound1TamilNadu178.ogg (public domain)
+- Elephant voice - trumpeting.ogg (CC0)
+- Wiehern.ogg (public domain)
+- Sound-of-stump-tailed-macaque-(macaca-arctoides).ogg (see its Commons page)
+
+Font: Fredoka (SIL Open Font Licence). Music: our own arrangements of traditional tunes. Drawings: our own.

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1920, height=1080"><meta name="robots" content="noindex"><title>Little World</title>
+<style>
+@font-face{font-family:Fredoka;src:url(fredoka.woff2) format("woff2");font-weight:500 700}
+:root{--ink:#3A2350;--sky:#BFE7F5;--h1:#A9DB9A;--h2:#8CCB5E;--h3:#6DB548;--pop:cubic-bezier(.3,1.5,.5,1)}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#BFE7F5;color:var(--ink);font:600 40px/1.15 Fredoka,sans-serif;cursor:none}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0}
+svg,img{display:block;width:100%;height:100%}.abs{position:absolute}
+#scene{inset:0;position:absolute;will-change:transform}.sky{fill:var(--sky)}.h1{fill:var(--h1)}.h2{fill:var(--h2)}.h3{fill:var(--h3)}.disc{fill:#FFD23C}.stars{opacity:0}
+body.night{--sky:#27306B;--h1:#34508A;--h2:#2C4377;--h3:#223462}.night .stars{opacity:1}.night .disc{fill:#FFE9A8}.night .cl{opacity:.12}
+.cl{position:absolute;width:380px;opacity:.95;will-change:transform;animation:drift 95s linear infinite}#c2{top:210px;width:270px;animation-duration:130s;animation-delay:-60s}#c1{top:70px;animation-delay:-25s}
+@keyframes drift{from{transform:translateX(-420px)}to{transform:translateX(1960px)}}
+#pip{left:64px;bottom:20px;width:350px;height:368px;will-change:transform}
+.finding #pip{width:262px;height:275px;left:48px}.night #pip{left:745px;width:430px;height:452px}.night .p-eyes{animation:none;transform:scaleY(.12)}.night .trees{opacity:.45}
+.p-all,.p-wl,.p-wr,.p-low,.p-eyes{transform-box:fill-box}.p-wl{transform-origin:90% 10%}.p-wr{transform-origin:10% 10%}.p-low{transform-origin:50% 0;transform:scaleY(.25)}.p-eyes{transform-origin:50% 50%;animation:blink 5.2s infinite}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.1)}}
+#pip.talk .p-low{animation:talk .26s ease-in-out infinite alternate}@keyframes talk{from{transform:scaleY(.2)}to{transform:scaleY(1.15)}}
+#pip.hop{animation:hop .5s ease-in-out 4}@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-110px)}}
+#pip.hop .p-wl{animation:fl .16s linear infinite alternate}#pip.hop .p-wr{animation:fr .16s linear infinite alternate}@keyframes fl{to{transform:rotate(58deg)}}@keyframes fr{to{transform:rotate(-58deg)}}
+#pip.ear{transform:rotate(9deg);transition:transform .4s}#pip.ear .p-wr{transform:rotate(-118deg);transition:transform .4s}
+#pip.sway{animation:sway 1.9s ease-in-out infinite alternate;transform-origin:50% 100%}@keyframes sway{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}
+.card{position:absolute;background:#fff;border-radius:64px;padding:22px;box-shadow:0 16px 0 rgba(58,35,80,.16);will-change:transform,opacity}
+.card>div{border-radius:46px;overflow:hidden;width:100%;height:100%}
+.in{animation:in .55s var(--pop) both}@keyframes in{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+.wig{animation:wig .5s ease-in-out 2}@keyframes wig{0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+.win{animation:win .8s var(--pop) both}@keyframes win{to{transform:translate(var(--dx),0) scale(1.18)}}.gone{opacity:0;transform:scale(.6);transition:transform .4s,opacity .4s}
+.hot{transform-box:fill-box;transform-origin:50% 50%}.wig .hot{animation:hot .5s ease-in-out 2}@keyframes hot{50%{transform:scale(1.14)}}
+.cnt{opacity:1}.wait .cnt{opacity:0}.wait .cnt.on{opacity:1;animation:cnt .45s var(--pop)}@keyframes cnt{from{transform:scale(.2)}to{transform:scale(1)}}
+#word{left:0;right:0;bottom:44px;text-align:center;font-size:178px;font-weight:700;line-height:1;color:#fff;-webkit-text-stroke:26px var(--ink);paint-order:stroke fill;will-change:transform}
+#ask{left:0;right:0;top:56px;text-align:center;font-size:92px;font-weight:700}
+.night #ask{color:#fff;font-size:150px;top:200px}
+#ring{left:1500px;bottom:110px;width:250px;height:250px;display:none}#ring.on{display:block}#ring i{position:absolute;inset:0;border-radius:50%;background:#F2583E;opacity:.3;animation:ring 1.5s ease-out infinite}#ring i+i{animation-delay:-.75s}@keyframes ring{from{transform:scale(.6);opacity:.55}to{transform:scale(1.35);opacity:0}}
+#ring b{position:absolute;inset:44px;border-radius:50%;background:#F2583E;padding:38px}
+#conf i{position:absolute;left:960px;top:470px;width:34px;height:34px;border-radius:9px;opacity:0;will-change:transform,opacity}#conf.go i{animation:conf 2.3s cubic-bezier(.15,.7,.4,1) both;animation-delay:var(--d)}
+@keyframes conf{0%{transform:translate(0,0) rotate(0) scale(.3);opacity:1}55%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1);opacity:0}}
+#join{inset:0;display:none}#join.on{display:block}#join h1{position:absolute;left:470px;top:150px;font-size:190px;font-weight:700;line-height:.92;letter-spacing:-3px}
+#join h1 span{display:block}#join p{position:absolute;left:478px;top:560px;width:640px;font-size:52px;font-weight:500}
+#qr{position:absolute;right:170px;top:170px;width:540px;padding:42px 42px 26px;border-radius:64px;background:#fff;text-align:center;box-shadow:0 16px 0 rgba(58,35,80,.16)}#qr svg{width:456px;height:456px}#qr b{display:block;font-size:78px;letter-spacing:14px;margin:16px -14px 0 0}
+#small{right:36px;top:36px;width:190px;padding:15px 15px 8px;background:#fff;border-radius:28px;text-align:center;font-size:27px;display:none}#small.on{display:block}#small svg{width:160px;height:160px}
+#note{left:50%;top:42px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:36px;padding:22px 44px;font-size:46px;display:none;z-index:9;white-space:nowrap}#note.on{display:block}
+</style></head><body>
+<div id="stage"><div id="scene"></div><div class="cl" id="c1"></div><div class="cl" id="c2"></div>
+<div id="cards"></div><div id="ask" class="abs"></div><div id="word" class="abs"></div><div id="ring" class="abs"><i></i><i></i><b><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></b></div>
+<div id="join" class="abs"><h1><span>Little</span><span>World</span></h1><p>Point your phone's camera at the square to play.</p><div id="qr"></div></div>
+<div id="small" class="abs"></div><div id="pip" class="abs"></div><div id="conf"></div><div id="note" class="abs"></div></div>
+<script>window.LW_V="1227125413"</script><script type="module" src="tv.js?v=1227125413"></script></body></html>
