@@ -151,9 +151,11 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
     else if (d.op === "resume" && ok) player.playVideo();
     else if (d.op === "next" && ok && st.list) player.nextVideo();
     else if (d.op === "prev" && ok && st.list) player.previousVideo();
-    // YouTube's TV page offers "Sign in with your phone": a code you type at yt.be/activate. (Google's own sign-in page
-    // refuses to send the TV back to our games afterwards: 400.)
-    else if (d.op === "signin") location.href = "https://www.youtube.com/tv";
+    // The small player only knows you through youtube.com's own sign-in (web cookies). YouTube's TV page signs in
+    // with a phone code but keeps that to itself, so Premium didn't reach the player. Google's page may only send you
+    // back to a Google or YouTube address (ours gave 400), so it returns to youtube.com; then reopen PKJ.
+    else if (d.op === "signin") location.href = "https://accounts.google.com/ServiceLogin?service=youtube&continue=" +
+      encodeURIComponent("https://www.youtube.com/");
     else if (d.op === "get") send({ t: "music", st: { ...st } });
     return true;
   }

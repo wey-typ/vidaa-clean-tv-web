@@ -7,7 +7,7 @@ import { qrSvg } from "./qr.js";
 import { createBoard } from "./phoneboard.js";
 import { TEAM, cardFace, cardWords, avatar, icon, esc, isWild, isSnuff } from "./look.js";
 import { play, unlock, setSound, setMusic } from "./sound.js";
-import { createPhoneMusic } from "../ytmusic/phone.js?v=20261227a";
+import { createPhoneMusic } from "../ytmusic/phone.js?v=20261227b";
 
 // Any tap allows sound from then on.
 document.addEventListener("pointerdown", unlock, { capture: true });
