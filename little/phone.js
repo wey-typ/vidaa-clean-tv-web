@@ -1,7 +1,7 @@
 // The phone: draws the TV's latest state and sends what was tapped. It keeps no game state of its own.
-import { CATS, byId, inCat } from "./words.js?v=1227125413";
-import { picture, pipHead } from "./art.js?v=1227125413";
-import { listen, canHearWords } from "./listen.js?v=1227125413";
+import { CATS, byId, inCat } from "./words.js?v=1227130050";
+import { picture, pipHead } from "./art.js?v=1227130050";
+import { listen, canHearWords } from "./listen.js?v=1227130050";
 import { connect, randomId } from "../five/net.js";
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);

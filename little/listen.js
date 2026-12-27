@@ -1,6 +1,6 @@
 // Listens for one try at a word. Uses the browser's speech recognition; when that isn't there or can't connect,
 // it listens for any voice at all. Always finishes by itself. Results: match / tried / quiet / denied / nomic.
-import { judge } from "./match.js?v=1227125413";
+import { judge } from "./match.js?v=1227130050";
 
 const SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 let srBroken = false;
@@ -44,10 +44,10 @@ export function listen({ word, ms = 6500, onText = () => {}, onLevel = () => {} 
       const an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an);
       const buf = new Float32Array(an.fftSize), t0 = Date.now(); let floor = .02, loud = 0, first = [];
       while (!halted && Date.now() - t0 < ms) {
-        await new Promise((r) => setTimeout(r, 50)); an.getFloatTimeDomainData(buf);
+        await new Promise((r) => setTimeout(r, 30)); an.getFloatTimeDomainData(buf);
         let v = 0; for (const x of buf) v += x * x; v = Math.sqrt(v / buf.length); onLevel(Math.min(1, v * 8));
         if (first.length < 6) { first.push(v); floor = Math.min(.05, Math.max(.006, Math.min(...first) * 1.5)); continue; }
-        loud = v > floor * 2.8 ? loud + 1 : Math.max(0, loud - .5);
+        loud = v > floor * 2.8 ? loud + 1 : Math.max(0, loud - .34);
         if (loud >= 4) { await new Promise((r) => setTimeout(r, 500)); return { r: "tried", text: "" }; }
       }
       return { r: "quiet", text: "" };

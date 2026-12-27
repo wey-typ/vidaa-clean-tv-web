@@ -1,5 +1,5 @@
 // Decides whether what the phone heard is the word a small child was trying to say.
-import { WORDS, byId } from "./words.js?v=1227125413";
+import { WORDS, byId } from "./words.js?v=1227130050";
 
 const clean = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 

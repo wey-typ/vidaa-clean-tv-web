@@ -1,5 +1,5 @@
 // The whole game state and its rules. No drawing, no sound: every action returns the new state and queues one cue for the TV to act out.
-import { WORDS, CATS, byId, inCat } from "./words.js?v=1227125413";
+import { WORDS, CATS, byId, inCat } from "./words.js?v=1227130050";
 
 // Pairs too alike to be fair for a 2-year-old to choose between.
 const ALIKE = [["red", "pink"], ["red", "orange"], ["orange", "yellow"], ["orange", "brown"], ["brown", "red"], ["purple", "blue"], ["purple", "pink"], ["purple", "brown"],

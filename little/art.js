@@ -1,5 +1,5 @@
 // All the drawings: Pip the chick, colours, numbers, the body, the sky, and the paper-cut countryside behind it all.
-import { byId } from "./words.js?v=1227125413";
+import { byId } from "./words.js?v=1227130050";
 const INK = "#3A2350";
 const svg = (vb, inner, cls = "") => `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" class="${cls}" aria-hidden="true">${inner}</svg>`;
 const face = (x, y, k = 1, c = INK, glint = "#fff") => `<g transform="translate(${x} ${y}) scale(${k})"><ellipse cx="-34" cy="0" rx="11" ry="15" fill="${c}"/><ellipse cx="34" cy="0" rx="11" ry="15" fill="${c}"/><circle cx="-30" cy="-6" r="4.5" fill="${glint}"/><circle cx="38" cy="-6" r="4.5" fill="${glint}"/><path d="M-20 26Q0 48 20 26" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/></g>`;

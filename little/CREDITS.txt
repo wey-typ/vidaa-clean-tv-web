@@ -44,10 +44,10 @@ Sounds from ESC-50 by Karol J. Piczak (CC BY-NC 3.0, non-commercial use), shorte
 - [1-17367-A.ogg]: clip derived from unlocki door to mod rain.wav (http://www.freesound.org/people/cognito%20perceptu/sounds/17367/) by cognito perceptu [CC0]
 
 Sounds from Wikimedia Commons, shortened and levelled:
-- Anas platyrhynchos - Mallard - XC62258.ogg (CC BY-SA 3.0)
+- Anas platyrhynchos - Mallard - XC62258.ogg by Jonathon Jongsma (CC BY-SA 3.0)
 - Lion raring-sound1TamilNadu178.ogg (public domain)
 - Elephant voice - trumpeting.ogg (CC0)
 - Wiehern.ogg (public domain)
-- Sound-of-stump-tailed-macaque-(macaca-arctoides).ogg (see its Commons page)
+- Sound-of-stump-tailed-macaque-(macaca-arctoides).ogg by Rushenb (CC BY-SA 4.0)
 
 Font: Fredoka (SIL Open Font Licence). Music: our own arrangements of traditional tunes. Drawings: our own.
