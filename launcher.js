@@ -2,9 +2,17 @@ export const TILES = [
   { id: "airplay", label: "AirPlay" },
   { id: "browser", label: "Browser" },
   { id: "five", label: "Five Alight" },
+  { id: "unfindable", label: "Unfindable" },
+  { id: "deepsea", label: "Deep Sea Crew" },
 ];
 
 export const FIVE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/tv.html";
+// Our games open from PKJ only; they have no tiles of their own on the TV's home.
+export const GAME_URLS = {
+  five: FIVE_URL,
+  unfindable: "https://wey-typ.github.io/vidaa-clean-tv-web/unfindable/",
+  deepsea: "https://wey-typ.github.io/dsc-p2p/p2p/?tv=1",
+};
 
 export const KEYS = [
   ["a", "b", "c", "d", "e", "f", "g", "h", "i"],
@@ -37,7 +45,7 @@ function home(s, key) {
   if (key !== "ok") return { state: s, action: null };
   const id = TILES[s.focus].id;
   if (id === "airplay") return { state: { ...s, screen: "airplay" }, action: null };
-  if (id === "five") return { state: s, action: { type: "navigate", url: FIVE_URL } };
+  if (GAME_URLS[id]) return { state: s, action: { type: "navigate", url: GAME_URLS[id] } };
   return { state: s, action: { type: "openBrowser" } };
 }
 
