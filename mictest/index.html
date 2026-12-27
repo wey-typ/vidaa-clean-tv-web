@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><meta name=robots content=noindex><title>Mic check</title>
+<body style="background:#123;color:#fff;font:40px sans-serif;padding:80px"><h1>Microphone check</h1><pre id=o></pre><script>
+var r={},o=document.getElementById('o');function show(){o.textContent=JSON.stringify(r,null,1)}
+var room=(location.search.match(/room=([A-Z]{4})/)||[])[1],ws=new WebSocket('wss://vct-relay.vct-relay.workers.dev/ws/'+room+'?role=tv');
+function push(){show();if(ws.readyState==1)ws.send(JSON.stringify({to:'*',data:r}))}
+ws.onmessage=push;setInterval(push,2000);
+r.ua=navigator.userAgent;r.secure=isSecureContext;r.sr=typeof(window.SpeechRecognition||window.webkitSpeechRecognition);
+r.tts=window.speechSynthesis?speechSynthesis.getVoices().length:'none';
+r.webp=document.createElement('canvas').toDataURL('image/webp').slice(5,15);
+var md=navigator.mediaDevices;r.md=!!md;
+(async function(){try{r.devs=(await md.enumerateDevices()).map(d=>d.kind+':'+d.label)}catch(e){r.devs='err '+e}
+try{r.perm=(await navigator.permissions.query({name:'microphone'})).state}catch(e){r.perm='err '+e}push();
+r.gum='pending';try{var s=await md.getUserMedia({audio:true});r.gum='ok '+s.getAudioTracks()[0].label;
+var c=new AudioContext(),a=c.createAnalyser();c.createMediaStreamSource(s).connect(a);r.ctx=c.state;var b=new Float32Array(a.fftSize),pk=0;
+setInterval(function(){a.getFloatTimeDomainData(b);b.forEach(v=>pk=Math.max(pk,Math.abs(v)));r.peak=pk},100)
+}catch(e){r.gum='err '+e.name+' '+e.message}push()})();
+</script>
