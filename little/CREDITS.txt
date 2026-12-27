@@ -50,4 +50,4 @@ Sounds from Wikimedia Commons, shortened and levelled:
 - Wiehern.ogg (public domain)
 - Sound-of-stump-tailed-macaque-(macaca-arctoides).ogg by Rushenb (CC BY-SA 4.0)
 
-Font: Fredoka (SIL Open Font Licence). Music: our own arrangements of traditional tunes. Drawings: our own.
+Voice: made with Kokoro-82M (Apache 2.0). Font: Fredoka (SIL Open Font Licence). Music: our own arrangements of traditional tunes. Drawings: our own.

@@ -9,9 +9,9 @@ export const CATS = [
   { id: "outside", label: "Outside", tint: "#4DBFA6" },
 ];
 
-const w = (cat, id, ok = [], extra = {}) => ({ id, cat, label: id, the: "the " + id, meet: "Look! " + (/^[aeiou]/.test(id) ? "An " : "A ") + id + ".", ok, ...extra });
+const w = (cat, id, ok = [], extra = {}) => ({ id, cat, label: id, the: "the " + id, meet: "Look! It's " + (/^[aeiou]/.test(id) ? "an " : "a ") + id + ".", ok, ...extra });
 const colour = (id, hex, ok = []) => w("colours", id, ok, { the: id, meet: "This is " + id + ".", hex, art: true });
-const num = (id, n, ok) => w("numbers", id, [String(n), ...ok], { the: id, meet: id + "!", n, art: true });
+const num = (id, n, ok) => w("numbers", id, [String(n), ...ok], { the: id, meet: id[0].toUpperCase() + id.slice(1) + (n > 1 ? " ducks!" : " duck!"), n, art: true });
 const body = (id, ok = []) => w("body", id, ok, { meet: "Look! My " + id + ".", art: true });
 const sky = (id, ok = [], meet) => w("outside", id, ok, { meet: meet || "Look! The " + id + ".", art: true });
 
@@ -40,7 +40,7 @@ export const WORDS = [
   body("eyes", ["eye", "ice", "i"]), body("nose", ["knows", "no"]), body("mouth", ["mouse"]),
   body("ears", ["ear", "years", "year"]), body("hands", ["hand"]), body("feet", ["foot", "feed"]),
 
-  sky("sun", ["son"]), sky("moon"), sky("rain", ["rainy", "raining"], "Look! It's raining."), sky("star", ["stars"], "Look! A star."),
+  sky("sun", ["son"]), sky("moon"), sky("rain", ["rainy", "raining"], "Look! It's raining."), sky("star", ["stars"], "Look! It's a star."),
   w("outside", "tree", ["trees", "three"]), w("outside", "flower", ["flowers", "flour"]),
 ];
 for (const x of WORDS) if (x.id === "rain") x.snd = 1;

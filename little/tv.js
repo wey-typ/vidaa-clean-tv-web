@@ -1,9 +1,9 @@
 // The TV: owns the game, acts out each cue with pictures and sound, and tells the phones what is on screen.
-import { createGame } from "./game.js?v=1227130050";
-import { byId, CATS, inCat } from "./words.js?v=1227130050";
-import { picture, pip, scene, cloud } from "./art.js?v=1227130050";
-import { createAudio } from "./audio.js?v=1227130050";
-import { listen } from "./listen.js?v=1227130050";
+import { createGame } from "./game.js?v=1227134055";
+import { byId, CATS, inCat } from "./words.js?v=1227134055";
+import { picture, pip, scene, cloud } from "./art.js?v=1227134055";
+import { createAudio } from "./audio.js?v=1227134055";
+import { listen } from "./listen.js?v=1227134055";
 import { connect, randomCode } from "../five/net.js";
 import { qrSvg } from "../five/qr.js";
 
@@ -22,7 +22,8 @@ const mood = (m) => ($("pip").className = "abs " + m);
 const again = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 const TINT = { animals: ["#A9DB9A", "#8CCB5E", "#6DB548"], colours: ["#FBC4D3", "#F58FB0", "#E46D95"], numbers: ["#FBD98A", "#F7B733", "#E39A17"], food: ["#F9BBA5", "#F2795B", "#D95C40"],
   go: ["#A5D8F2", "#5AB4E5", "#3A97CB"], body: ["#D6C2F2", "#B08BE0", "#9068C6"], outside: ["#9ADFCF", "#4DBFA6", "#33A189"] };
-function tint(cat) { TINT[cat].forEach((c, i) => document.documentElement.style.setProperty("--h" + (i + 1), c)); }
+const WORD = { animals: "#2E7A2B", colours: "#B52E62", numbers: "#9A5B00", food: "#B5381D", go: "#1B6A9C", body: "#6B3FAE", outside: "#0F7563" };
+function tint(cat) { document.documentElement.style.setProperty("--word", WORD[cat]); TINT[cat].forEach((c, i) => document.documentElement.style.setProperty("--h" + (i + 1), c)); }
 
 /* ---- cards ---- */
 const cards = $("cards"); let shown = "";
@@ -33,7 +34,7 @@ function put(ids) {
   cards.innerHTML = ids.map((id, i) => `<div class="card" data-id="${id}" style="width:${w}px;height:${h}px;left:${x0 + i * (w + gap)}px;top:${top}px;--dx:${960 - (x0 + i * (w + gap) + w / 2)}px"><div>${picture(id)}</div></div>`).join("");
 }
 const card = (id) => cards.querySelector(`[data-id="${id}"]`);
-const label = (t) => { const w = $("word"); w.textContent = t; if (t) again(w, "in"); };
+const label = (t) => { const w = $("word"), c = byId[t]; w.firstChild.textContent = t; w.style.setProperty("--word", !c || !c.hex ? "" : ["yellow", "pink", "orange"].includes(t) ? "#3B3340" : c.hex); if (t) again(w, "in"); };
 const ask = (t) => ($("ask").textContent = t);
 function clear() { put([]); label(""); ask(""); $("ring").className = "abs"; }
 const party = () => { again($("conf"), "go"); mood("hop"); snd.fx("cheer"); };
@@ -74,7 +75,7 @@ async function perform(cue) {
     case "said": party(); again(card(id), "wig"); await rest(300); await say(oneOf("said1", "said2", "yay1", "yay3")); await noise(x); await say("n-" + id); break;
     case "tried": snd.fx("sparkle"); mood("hop"); await rest(300); await say(oneOf("try1", "try2")); again(card(id), "wig"); await say("n-" + id); break;
     case "quiet": await say("quiet"); if (live()) again(card(id), "wig"); await say("n-" + id); break;
-    case "bye": clear(); ask("Bye bye!"); mood("sway"); await rest(400); await say("bye"); break;
+    case "bye": clear(); ask("Bye bye!"); mood("sway"); await rest(400); await say("bye"); setTimeout(() => { if (live()) snd.music(false, true); }, 75000); break;
   }
   if (!live()) return;
   if (game.done(cue.seq)) share();
@@ -89,6 +90,9 @@ async function tryTvMic() {
   const ask = navigator.mediaDevices ? navigator.mediaDevices.getUserMedia({ audio: true }).then((st) => { st.getTracks().forEach((t) => t.stop()); return "on"; }, () => "failed") : "failed";
   const r = await Promise.race([ask, sleep(25000).then(() => "failed")]); note(""); set(r);
 }
+// Nobody here for two minutes: no nursery tunes to an empty room. A phone joining brings the music back.
+let alone = setTimeout(quietRoom, 120000);
+function quietRoom() { if (!phones.size && !game.state().listening) snd.music(false); }
 function note(t) { $("note").textContent = t; $("note").classList.toggle("on", !!t); }
 
 function act(a, from) {
@@ -117,11 +121,11 @@ function present() {
   $("join").classList.toggle("on", !on && fresh && !greeted); $("small").classList.toggle("on", !on && (greeted || !fresh));
 }
 function onMessage(m) {
-  if (m.type === "leave") { phones.delete(m.from); lonely = Date.now(); if (!phones.size && game.state().listening) act({ t: "cancel" }); present(); return; }
+  if (m.type === "leave") { phones.delete(m.from); lonely = Date.now(); clearTimeout(alone); if (!phones.size) alone = setTimeout(quietRoom, 120000); if (!phones.size && game.state().listening) act({ t: "cancel" }); present(); return; }
   if (m.type === "msg" && m.data && m.data.t === "probe") return TEST && probe(m);
   if (m.type !== "msg" || !m.data || m.data.t === "ping") return;
   if (!phones.has(m.from)) { // any word from a phone counts as being here: a reconnect can deliver its old "leave" late
-    phones.add(m.from); snd.wake();
+    phones.add(m.from); clearTimeout(alone); snd.wake(); if (game.state().mode !== "bye") snd.music(game.state().music);
     if (!greeted) { greeted = true; game.greet(); flush(); } present();
   }
   if (m.data.t === "hi") return share();
@@ -144,7 +148,7 @@ addEventListener("pointerdown", () => snd.wake());
 let frames = [], last = 0; if (TEST) requestAnimationFrame(function f(t) { if (last) { frames.push(t - last); if (frames.length > 180) frames.shift(); } last = t; requestAnimationFrame(f); });
 function probe(m) {
   const sorted = [...frames].sort((a, b) => a - b), sum = frames.reduce((a, b) => a + b, 0);
-  net.send({ to: m.from, data: { t: "probe", id: m.data.id, fps: +(1000 * frames.length / sum).toFixed(1), p95: +(sorted[Math.floor(sorted.length * .95)] || 0).toFixed(0), ...snd.playing(), errors, s: game.state(),
+  net.send({ to: m.from, data: { t: "probe", id: m.data.id, v: window.LW_V, fps: +(1000 * frames.length / sum).toFixed(1), p95: +(sorted[Math.floor(sorted.length * .95)] || 0).toFixed(0), ...snd.playing(), errors, s: game.state(),
     pics: [...cards.querySelectorAll("img")].map((i) => i.naturalWidth), size: [innerWidth, innerHeight], font: document.fonts.check("40px Fredoka"), join: $("join").classList.contains("on") } });
 }
 

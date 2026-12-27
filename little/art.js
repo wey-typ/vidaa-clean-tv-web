@@ -1,5 +1,5 @@
 // All the drawings: Pip the chick, colours, numbers, the body, the sky, and the paper-cut countryside behind it all.
-import { byId } from "./words.js?v=1227130050";
+import { byId } from "./words.js?v=1227134055";
 const INK = "#3A2350";
 const svg = (vb, inner, cls = "") => `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" class="${cls}" aria-hidden="true">${inner}</svg>`;
 const face = (x, y, k = 1, c = INK, glint = "#fff") => `<g transform="translate(${x} ${y}) scale(${k})"><ellipse cx="-34" cy="0" rx="11" ry="15" fill="${c}"/><ellipse cx="34" cy="0" rx="11" ry="15" fill="${c}"/><circle cx="-30" cy="-6" r="4.5" fill="${glint}"/><circle cx="38" cy="-6" r="4.5" fill="${glint}"/><path d="M-20 26Q0 48 20 26" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/></g>`;
@@ -76,4 +76,4 @@ export const scene = () => svg("0 0 1920 1080", `
   <path class="h2" d="M0 900C300 790 620 830 960 890S1600 800 1920 870V1080H0Z"/>
   <path class="h3" d="M0 1010C400 940 800 960 1140 1000S1700 960 1920 990V1080H0Z"/>
   <g class="trees"><path d="M1722 760v-90" stroke="#8B5630" stroke-width="22" stroke-linecap="round"/><circle cx="1722" cy="622" r="78" fill="#4E9E57"/><path d="M1846 800v-70" stroke="#8B5630" stroke-width="18" stroke-linecap="round"/><circle cx="1846" cy="690" r="56" fill="#63B266"/></g>
-  <g fill="#fff">${[[640, 1024], [980, 1040], [1320, 1036], [1560, 1050]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/><circle cx="${x + 15}" cy="${y}" r="9"/><circle cx="${x + 7}" cy="${y - 13}" r="9"/><circle cx="${x + 7}" cy="${y + 13}" r="9"/><circle cx="${x + 7}" cy="${y}" r="7" fill="#FFC72E"/>`).join("")}</g>`);
+  <g fill="#fff">${[[640, 1024], [1380, 1036], [1560, 1050]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9"/><circle cx="${x + 15}" cy="${y}" r="9"/><circle cx="${x + 7}" cy="${y - 13}" r="9"/><circle cx="${x + 7}" cy="${y + 13}" r="9"/><circle cx="${x + 7}" cy="${y}" r="7" fill="#FFC72E"/>`).join("")}</g>`);

@@ -1,6 +1,6 @@
 // Listens for one try at a word. Uses the browser's speech recognition; when that isn't there or can't connect,
 // it listens for any voice at all. Always finishes by itself. Results: match / tried / quiet / denied / nomic.
-import { judge } from "./match.js?v=1227130050";
+import { judge } from "./match.js?v=1227134055";
 
 const SR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 let srBroken = false;
@@ -14,14 +14,18 @@ export function listen({ word, ms = 6500, onText = () => {}, onLevel = () => {} 
 
   function words() {
     return new Promise((resolve) => {
-      let rec, finished = false, texts = [], noise = false;
-      const end = (r) => { if (finished) return; finished = true; clearTimeout(timer); clearTimeout(hard); try { rec.abort(); } catch (e) { /* gone */ } resolve({ r, text: texts[0] || "" }); };
-      const verdict = () => { const j = judge(word, texts); end(j === "quiet" && noise ? "tried" : j); };
-      const timer = setTimeout(() => { try { rec.stop(); } catch (e) { /* gone */ } }, ms), hard = setTimeout(() => verdict(), ms + 1200);
+      let rec, finished = false, texts = [], noise = false, alive = false, timer = 0;
+      const end = (r) => { if (finished) return; finished = true; clearTimeout(timer); try { rec.abort(); } catch (e) { /* gone */ } resolve({ r, text: texts[0] || "" }); };
+      const verdict = () => { if (!alive && !texts.length) srBroken = true; const j = judge(word, texts); // never even opened the microphone: use loudness next time
+        end(j === "quiet" && noise ? "tried" : j); };
+      // The clock runs from the moment the microphone opens, so reading a permission question costs no listening time.
+      const run = () => { clearTimeout(timer); timer = setTimeout(() => { try { rec.stop(); } catch (e) { /* gone */ } timer = setTimeout(verdict, 1200); }, ms); };
+      timer = setTimeout(verdict, 25000);
       stop = () => end("quiet");
       try {
         rec = new (SR())(); rec.lang = "en-US"; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
-        rec.onspeechstart = () => { noise = true; onLevel(1); };
+        rec.onstart = run; rec.onaudiostart = () => { alive = true; };
+        rec.onspeechstart = () => { alive = noise = true; onLevel(1); };
         rec.onresult = (e) => {
           const now = [];
           for (let i = 0; i < e.results.length; i++) for (let j = 0; j < e.results[i].length; j++) now.push(e.results[i][j].transcript);

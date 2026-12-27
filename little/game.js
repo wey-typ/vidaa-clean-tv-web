@@ -1,11 +1,11 @@
 // The whole game state and its rules. No drawing, no sound: every action returns the new state and queues one cue for the TV to act out.
-import { WORDS, CATS, byId, inCat } from "./words.js?v=1227130050";
+import { WORDS, CATS, byId, inCat } from "./words.js?v=1227134055";
 
 // Pairs too alike to be fair for a 2-year-old to choose between.
 const ALIKE = [["red", "pink"], ["red", "orange"], ["orange", "yellow"], ["orange", "brown"], ["brown", "red"], ["purple", "blue"], ["purple", "pink"], ["purple", "brown"],
   ["sun", "star"], ["chicken", "bird"], ["chicken", "duck"], ["tree", "flower"], ["four", "five"], ["three", "four"], ["ears", "eyes"]];
 export const alike = (a, b) => ALIKE.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
-const LISTEN_MS = 14000;
+const LISTEN_MS = 36000; // longer than listen.js can take, permission question included
 
 export function createGame({ now = Date.now, random = Math.random, minutes = 10 } = {}) {
   const s = { mode: "meet", cat: "animals", word: null, choices: [], pics: 2, phase: "idle", picked: null, heard: "", listening: false, ready: true,

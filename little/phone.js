@@ -1,7 +1,7 @@
 // The phone: draws the TV's latest state and sends what was tapped. It keeps no game state of its own.
-import { CATS, byId, inCat } from "./words.js?v=1227130050";
-import { picture, pipHead } from "./art.js?v=1227130050";
-import { listen, canHearWords } from "./listen.js?v=1227130050";
+import { CATS, byId, inCat } from "./words.js?v=1227134055";
+import { picture, pipHead } from "./art.js?v=1227134055";
+import { listen, canHearWords } from "./listen.js?v=1227134055";
 import { connect, randomId } from "../five/net.js";
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
@@ -35,7 +35,7 @@ const tile = (w, cls = "", off = false) => `<button class="w ${cls}" data-w="${w
 const esc = (t) => t.replace(/[<>&"]/g, "");
 const MIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>`;
 function draw() {
-  if (!st) return; if (st.mode === "bye") { stopEars(true); view("bye"); return; } view("play");
+  if (!st) return; if (st.mode === "bye") { stopEars(true); view("bye"); return; } view("play"); document.body.dataset.m = st.mode;
   if (useTv && st.tvmic === "failed") { useTv = false; }
   $("left").textContent = st.left === null ? (st.minutes ? st.minutes + " min" : "No limit") : st.left + " min left";
   document.querySelectorAll("#tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.m === st.mode); b.setAttribute("aria-current", b.dataset.m === st.mode); });
