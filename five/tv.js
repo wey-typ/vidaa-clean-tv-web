@@ -6,7 +6,7 @@ import { connect, randomCode } from "./net.js";
 import { qrSvg } from "./qr.js";
 import { TEAM, SUIT_COLOR, cardWords, cardFace, chip, avatar, icon, esc, isWild, isSnuff } from "./look.js";
 import { play, unlock, setSound, setMusic } from "./sound.js";
-import { createTvMusic } from "../ytmusic/tv.js";
+import { createTvMusic } from "../ytmusic/tv.js?v=20261227a";
 
 const $ = (id) => document.getElementById(id);
 const PHONE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
