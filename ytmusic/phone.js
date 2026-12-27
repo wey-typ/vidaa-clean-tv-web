@@ -77,7 +77,7 @@ export function createPhoneMusic({ send }) {
   $("ytmp-prev").addEventListener("click", () => op("prev"));
   $("ytmp-stop").addEventListener("click", () => op("stop"));
   $("ytmp-signin").addEventListener("click", () => {
-    if (confirm("The TV will leave the game and open Google's sign-in page. Sign in there with the remote. The game is saved, so open it again afterwards.")) op("signin");
+    if (confirm("The TV will leave the game and open YouTube. Choose Sign in there, then on your phone go to yt.be/activate and type the code shown on the TV. Afterwards open PKJ and the game again; the game is saved.")) op("signin");
   });
   render();
 

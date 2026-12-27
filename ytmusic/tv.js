@@ -151,7 +151,9 @@ export function createTvMusic({ send, onPlaying = () => {}, corner = "br" } = {}
     else if (d.op === "resume" && ok) player.playVideo();
     else if (d.op === "next" && ok && st.list) player.nextVideo();
     else if (d.op === "prev" && ok && st.list) player.previousVideo();
-    else if (d.op === "signin") location.href = "https://accounts.google.com/ServiceLogin?service=youtube&continue=" + encodeURIComponent(location.href);
+    // YouTube's TV page offers "Sign in with your phone": a code you type at yt.be/activate. (Google's own sign-in page
+    // refuses to send the TV back to our games afterwards: 400.)
+    else if (d.op === "signin") location.href = "https://www.youtube.com/tv";
     else if (d.op === "get") send({ t: "music", st: { ...st } });
     return true;
   }
