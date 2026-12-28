@@ -455,9 +455,32 @@
 
   function pill(need, got, x, y, sz) { box(c, x, y, need.length * sz + 16, sz + 10, (sz + 10) / 2, INK, '#fff', 3); need.forEach(function (it, i) { const cx = x + 8 + (i + 0.5) * sz, cy = y + sz / 2 + 5; ell(c, cx, cy, sz * 0.42, sz * 0.42, !got || got[i] ? '#fff' : '#3A4356'); if (!got || got[i]) A.icon(c, it, cx, cy, sz * 0.72); }); }
 
+  // The player bar along the bottom. Its circles, icons and text cost the TV about half its frame rate when drawn
+  // every frame, so it is drawn into its own canvas and copied, and redrawn only when something on it changes.
+  let hudImg = null, hudFor = '';
   function hud() {
-    c.fillStyle = INK; c.fillRect(0, 810, W, 90);
     const L = list(), big = L.length < 5, step = big ? 392 : Math.min(300, 1564 / L.length), w = step - (big ? 16 : 8);
+    let key = R + '|' + (document.fonts ? document.fonts.status : '') + '|' + (sim && sim.need && !sim.expert ? sim.need.join() : '') + '|' + (sim && sim.a.distract ? 1 : 0);
+    L.forEach(function (p) {
+      const i = p.slot, inR = sim && sim.slots.indexOf(i) >= 0, e = inR ? sim.human(i) : null;
+      key += '|' + i + ':' + p.name + ':' + p.score + ':' + (inR ? 1 : 0) + (e && e.dead && !sim.expert ? 1 : 0) + ':' + (inR ? sim.eyes[i] : 0) + ':' + (inR && sim.got ? sim.got[i].join('') : '');
+    });
+    if (hudFor !== key || !hudImg) {
+      const keep = c, top = Math.floor(810 * R);
+      hudImg = hudImg || document.createElement('canvas');
+      if (hudImg.width !== cv.width || hudImg.height !== cv.height - top) { hudImg.width = cv.width; hudImg.height = cv.height - top; }
+      c = hudImg.getContext('2d', { alpha: false }); c.setTransform(R, 0, 0, R, 0, -top);
+      try { hudBar(L, big, step, w); } finally { c = keep; }
+      hudFor = key;
+    }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(hudImg, 0, Math.floor(810 * R)); c.restore();
+    L.forEach(function (p, at) {
+      const x = (big ? 24 : 18) + at * step;
+      if (!p.conn && !p.bot) { box(c, x + w / 2 - (big ? 80 : 66), 788, big ? 160 : 132, 26, 13, INK); text(c, 'reconnecting…', x + w / 2, 802, big ? 20 : 17, '#fff', 'center', BODY); }
+    });
+  }
+  function hudBar(L, big, step, w) {
+    c.fillStyle = INK; c.fillRect(0, 810, W, 90);
     L.forEach(function (p, at) {
       const i = p.slot, x = (big ? 24 : 18) + at * step, inR = sim && sim.slots.indexOf(i) >= 0, e = inR ? sim.human(i) : null, out = !inR || (e && e.dead && !sim.expert);
       const slots = inR && sim.need && !sim.expert, ey = inR ? sim.eyes[i] : 0, two = slots || (sim && sim.a.distract);
@@ -472,7 +495,6 @@
       if (slots) for (let k = 0; k < 4; k++) { ell(c, sx + k * gap, sy, r, r, sim.got[i][k] ? '#fff' : '#151A24', '#59616E', 2); if (sim.got[i][k]) A.icon(c, sim.need[k], sx + k * gap, sy, r * 1.67); }
       for (let k = 0; k < ey; k++) A.eyes(c, x + (big ? (slots ? 248 : 98) : (slots ? 124 : 28)) + k * (big ? 42 : 36), sy, big ? 8.5 : 7.5);
       text(c, String(p.score), x + w - (big ? 32 : 22), big ? 857 : two ? 839 : 857, big ? 42 : 30, '#fff'); c.globalAlpha = 1;
-      if (!p.conn && !p.bot) { box(c, x + w / 2 - (big ? 80 : 66), 788, big ? 160 : 132, 26, 13, INK); text(c, 'reconnecting…', x + w / 2, 802, big ? 20 : 17, '#fff', 'center', BODY); }
     });
   }
   function banner(s, col, sub) { box(c, 300, 300, 1000, sub ? 210 : 160, 30, '#fff', INK, 8); text(c, s, 800, sub ? 382 : 386, s.length > 24 ? 54 : 76, col); if (sub) text(c, sub, 800, 456, 34, '#4A5262', 'center', BODY); }
