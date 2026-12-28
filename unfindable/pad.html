@@ -63,8 +63,7 @@ h2{font-size:24px;margin:14px 0 8px}
 #punch{background:#E5383B;color:#fff;--fs:34px}
 #run{background:#fff;color:var(--ink)}
 #run svg{width:42%;height:auto}
-#look{background:var(--me);color:var(--ink)}
-#look.light{color:var(--ink)}
+#look{background:#F7B92B;color:var(--ink)}
 #eyes{display:flex;gap:6px}#eyes b{display:flex;gap:2px}
 #eyes b i{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--ink);position:relative}
 #eyes b i::after{content:"";position:absolute;left:2px;top:2px;width:4px;height:4px;border-radius:50%;background:#000}
@@ -80,11 +79,11 @@ body #ytmp-btn{right:auto;left:50%;margin-left:-20px}body.arranging #ytmp-btn{di
 #sheet{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(10,12,18,.8);display:none;align-items:center;justify-content:center;z-index:5}
 #sheet.on{display:flex}#sheet div{display:flex;flex-direction:column;width:min(320px,90%)}#sheet button{margin:6px 0}
 /* Arranging the buttons */
-#edit{position:absolute;left:0;right:0;top:0;display:none;flex-direction:column;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:rgba(30,36,48,.92);border-bottom:2px solid #4A5262;z-index:6;text-align:center;font-size:16px}
+#edit{position:absolute;left:0;right:0;top:0;display:none;flex-direction:column;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:rgba(30,36,48,.8);border-bottom:2px solid #4A5262;z-index:6;text-align:center;font-size:16px}
 #edit div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#edit button{min-height:42px;padding:4px 14px;font-size:18px}
 #edit #edone{background:#2FA84F;color:#fff}
 #pad.editing #edit{display:flex}#pad.editing #opt,#pad.editing #tag,#pad.editing #msg{display:none}
-#pad.editing .k,#pad.editing #home{outline:3px dashed rgba(255,255,255,.6);outline-offset:6px;cursor:move}
+#pad.editing .k,#pad.editing #home{z-index:7;outline:3px dashed rgba(255,255,255,.6);outline-offset:6px;cursor:move}
 #pad.editing #home{pointer-events:auto;opacity:1;background:rgba(255,255,255,.06)}
 #pad.editing .k.sel,#pad.editing #home.sel{outline:4px solid #fff}
 #pad.editing #look{display:flex}
@@ -114,4 +113,4 @@ body #ytmp-btn{right:auto;left:50%;margin-left:-20px}body.arranging #ytmp-btn{di
   <div id="edit"><span id="ehint">Drag the buttons and the stick to where your thumbs rest. Tap one to change its size.</span>
     <div><button id="esm">Smaller</button><button id="ebg">Bigger</button><button id="erst">Reset</button><button id="edone">Done</button></div></div>
 </div>
-<script src="vendor/nosleep.js"></script><script src="sim.js"></script><script src="relay.js"></script><script src="pad.js?v=4"></script></body></html>
+<script src="vendor/nosleep.js"></script><script src="sim.js"></script><script src="relay.js"></script><script src="pad.js?v=5"></script></body></html>
