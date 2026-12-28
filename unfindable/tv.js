@@ -395,13 +395,14 @@
     items.sort(byY);
     for (let i = 0; i < items.length; i++) {
       const e = items[i];
-      if (e.tree) A.tree(c, e.tree[0], e.tree[1], 1);
-      else if (e.bush) A.bush(c, e.bush[0], e.bush[1]);
+      if (e.tree) { if (!skip.props) A.tree(c, e.tree[0], e.tree[1], 1); }
+      else if (e.bush) { if (!skip.props) A.bush(c, e.bush[0], e.bush[1]); }
       else if (e.kid) {
+        if (skip.props) continue;
         const k = e.kid, z = 1.42 * S.a.s; put({ dir: Math.PI / 2, swing: 0 }, 'suit', S.color, k.x, k.y);
         A.icon(c, 'kid' + k.i, k.x, k.y - 40 * z, 46 * z);
         const by = k.y - 78 * z + Math.sin(S.t * 5) * 6; c.beginPath(); c.moveTo(k.x - 14, by - 18); c.lineTo(k.x + 14, by - 18); c.lineTo(k.x, by); c.closePath(); c.fillStyle = '#E5383B'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
-      } else put(e, kindOf(e), S.color, e.x, e.y);
+      } else if (!skip.people) put(e, kindOf(e), S.color, e.x, e.y);
     }
   }
 
@@ -505,11 +506,11 @@
     c.fillStyle = INK; c.fillRect(0, 0, W, H);
     if (phase === 'play' && sim.distractT > 0) distraction();
     else {
-      c.save(); c.beginPath(); c.rect(0, 0, W, 810); c.clip(); c.translate(sx, sy); c.drawImage(bg, 0, 0, W, 810);
-      if (phase === 'play') { if (!skip.under) under(); for (let i = 0; i < sim.ents.length; i++) if (sim.ents[i].dead) fallen(sim.ents[i]); if (!skip.crowd) crowd(); if (!skip.over) over(); }
+      c.save(); c.beginPath(); c.rect(0, 0, W, 810); c.clip(); c.translate(sx, sy); if (!skip.bg) c.drawImage(bg, 0, 0, W, 810);
+      if (phase === 'play') { if (!skip.under) under(); if (!skip.fallen) for (let i = 0; i < sim.ents.length; i++) if (sim.ents[i].dead) fallen(sim.ents[i]); if (!skip.crowd) crowd(); if (!skip.over) over(); }
       c.restore();
     }
-    if (sim.need && !sim.expert && phase === 'play') pill(sim.need, null, 1600 - 4 * 66 - 34, 14, 66);
+    if (sim.need && !sim.expert && phase === 'play' && !skip.pill) pill(sim.need, null, 1600 - 4 * 66 - 34, 14, 66);
     if (!skip.hud) hud();
     if (phase === 'intro') {
       box(c, 250, 170, 1100, 470, 40, '#fff', INK, 8); text(c, sim.a.name, 800, 262, 104, INK); text(c, sim.a.twist, 800, 352, 40, '#4A5262', 'center', BODY);
