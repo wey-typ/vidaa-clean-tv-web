@@ -246,7 +246,8 @@
     [].forEach.call($('arenas').children, function (b) { b.setAttribute('aria-pressed', String(b.value === st.set.arena)); });
     if (!dirty) $('tv').textContent = st.set.target;
     $('exp').setAttribute('aria-pressed', String(st.set.expert)); $('exp').textContent = st.set.expert ? 'On' : 'Off';
-    const nb = st.set.bots || 0, hard = st.set.botLevel === 'hard';
+    if (!botsDirty) botsN = st.set.bots || 0;
+    const nb = botsN, hard = st.set.botLevel === 'hard';
     $('bn').textContent = nb; $('blrow').style.display = nb ? '' : 'none';
     $('blv').textContent = hard ? 'Hard' : 'Easy'; $('blv').setAttribute('aria-pressed', String(hard));
     $('blh').textContent = hard ? 'Sharp-eyed and quick' : 'Slow to notice, often wrong';
@@ -264,8 +265,15 @@
   function repeat(el, d) { let h = 0, r = 0; const end = function () { clearTimeout(h); clearInterval(r); }; el.onpointerdown = function () { end(); bump(d); h = setTimeout(function () { r = setInterval(function () { bump(d); }, 70); }, 400); }; el.onpointerup = el.onpointercancel = el.onpointerleave = end; el.onclick = function (e) { if (e.detail === 0) bump(d); }; }
   repeat($('tm'), -1); repeat($('tp'), 1);
   $('exp').onclick = function () { tell({ t: 'set', expert: !st.set.expert }); };
-  $('bm').onclick = function () { tell({ t: 'set', bots: Math.max(0, (st.set.bots || 0) - 1) }); };
-  $('bp').onclick = function () { const free = 10 - st.roster.filter(function (p) { return p && !p.bot; }).length; tell({ t: 'set', bots: Math.min(free, (st.set.bots || 0) + 1) }); };
+  // Counted here, so quick taps add up before the TV answers.
+  let botsN = 0, botsDirty = 0;
+  function bots(d) {
+    const free = 10 - st.roster.filter(function (p) { return p && !p.bot; }).length;
+    botsN = Math.max(0, Math.min(free, botsN + d)); $('bn').textContent = botsN; $('blrow').style.display = botsN ? '' : 'none';
+    clearTimeout(botsDirty); botsDirty = setTimeout(function () { botsDirty = 0; }, 600); tell({ t: 'set', bots: botsN });
+  }
+  $('bm').onclick = function () { bots(-1); };
+  $('bp').onclick = function () { bots(1); };
   $('blv').onclick = function () { tell({ t: 'set', botLevel: st.set.botLevel === 'hard' ? 'easy' : 'hard' }); };
   $('start').onclick = function () { tell({ t: 'start' }); };
   $('newm').onclick = function () { tell({ t: 'lobby' }); };

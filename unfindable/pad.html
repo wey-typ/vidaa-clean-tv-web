@@ -34,7 +34,7 @@ h2{font-size:24px;margin:14px 0 8px}
 #arenas button{text-align:left;font-size:19px;line-height:1.1;touch-action:pan-y}#arenas small{display:block;font:15px/1.25 "Atkinson Hyperlegible",sans-serif;color:var(--soft);margin-top:4px}
 #arenas button[aria-pressed=true]{background:var(--ink);color:#fff}#arenas button[aria-pressed=true] small{color:#D5DAE2}
 .row{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}.row small{display:block;color:var(--soft)}
-.row button{min-width:54px;touch-action:manipulation}#tv,#bn{font-size:30px;display:inline-block;width:56px;text-align:center}#blv[aria-pressed=true]{background:#E5383B;color:#fff}
+.row button{min-width:54px;touch-action:manipulation}.row>span:last-child,.row>button{white-space:nowrap;flex-shrink:0;margin-left:8px}#tv,#bn{font-size:30px;display:inline-block;width:56px;text-align:center}#blv[aria-pressed=true]{background:#E5383B;color:#fff}
 #exp[aria-pressed=true]{background:#2FA84F;color:#fff}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid #BCC4C8}
 #start{width:100%;font-size:30px;background:#2FA84F;color:#fff;padding:12px}
@@ -97,7 +97,7 @@ body #ytmp-btn{right:auto;left:50%;margin-left:-20px}body.arranging #ytmp-btn{di
   <h2>Pick the arena</h2><div id="arenas"></div>
   <h2>Match</h2>
   <div class="row"><span>Points to win</span><span><button id="tm" aria-label="Fewer points">−</button><span id="tv" class="big">10</span><button id="tp" aria-label="More points">+</button></span></div>
-  <div class="row"><span>Computer players<small>They hide and hunt like a person</small></span><span><button id="bm" aria-label="Fewer computer players">−</button><span id="bn" class="big">0</span><button id="bp" aria-label="More computer players">+</button></span></div>
+  <div class="row"><span>Computer players<small>Hide and hunt like people</small></span><span><button id="bm" aria-label="Fewer computer players">−</button><span id="bn" class="big">0</span><button id="bp" aria-label="More computer players">+</button></span></div>
   <div class="row" id="blrow"><span>Computer skill<small id="blh">Slow to notice, often wrong</small></span><button id="blv">Easy</button></div>
   <div class="row"><span>Expert mode<small>No icons, and costumes stay on after a hit</small></span><button id="exp" aria-pressed="false">Off</button></div>
   <p style="text-align:center"><button class="quiet" id="arr">Move buttons</button><button class="quiet" id="newm">Reset scores</button><button class="quiet" id="leave">Leave game</button></p>
@@ -115,4 +115,4 @@ body #ytmp-btn{right:auto;left:50%;margin-left:-20px}body.arranging #ytmp-btn{di
   <div id="edit"><span id="ehint">Drag the buttons and the stick to where your thumbs rest. Tap one to change its size.</span>
     <div><button id="esm">Smaller</button><button id="ebg">Bigger</button><button id="erst">Reset</button><button id="edone">Done</button></div></div>
 </div>
-<script src="vendor/nosleep.js"></script><script src="sim.js"></script><script src="relay.js"></script><script src="pad.js?v=6"></script></body></html>
+<script src="vendor/nosleep.js"></script><script src="sim.js"></script><script src="relay.js"></script><script src="pad.js?v=7"></script></body></html>

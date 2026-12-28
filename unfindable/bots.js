@@ -71,7 +71,7 @@
       if (goCheck && !(r.swingAt >= this.goAt - 0.05) && o.freeze <= 0) this.add(o, 4);
       if (!watched) continue;
       // Standing still too long. Robots never stop for more than about 4 seconds.
-      if (!o.moving && !o.off && o.freeze <= 0 && o.swing <= 0 && a !== 'club') { r.still += LOOK; if (r.still > 6) this.add(o, 0.2); } else r.still = 0;
+      if (!o.moving && !o.off && o.freeze <= 0 && o.swing <= 0 && a !== 'club') { r.still += LOOK; if (r.still > 6) this.add(o, 0.12); } else r.still = 0;
       // Running too long, or walking into a wall. The factory's faulty robots do both, a little.
       if (o.running) { r.run += LOOK; if (r.run > (a === 'factory' ? 5.5 : 2.2)) this.add(o, 0.25); } else r.run = 0;
       if (o.moving && o.blocked) { r.wall += LOOK; if (r.wall > (a === 'factory' ? 3.5 : 1.8)) this.add(o, 0.2); } else r.wall = 0;
