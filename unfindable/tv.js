@@ -336,6 +336,21 @@
     bg = bg || document.createElement('canvas'); bg.width = cv.width; bg.height = Math.round(810 * R);
     const b = bg.getContext('2d'); b.scale(R, R); A.BG[sim.a.id](b, sim); bgFor = sim;
   }
+  // Things that never change shape (trees, bushes, plates, icons) are drawn once at screen size and then copied:
+  // the TV is slow at filling and stroking many paths every frame, but quick at copying pictures.
+  const stamps = {};
+  let stampN = 0;
+  function stamp(key, x, y, x0, y0, w, h, draw) {
+    const k = key + '|' + R;
+    let s = stamps[k];
+    if (!s) {
+      if (stampN++ > 300) { Object.keys(stamps).forEach(function (q) { delete stamps[q]; }); stampN = 1; }
+      s = stamps[k] = document.createElement('canvas'); s.width = Math.ceil(w * R); s.height = Math.ceil(h * R);
+      const g = s.getContext('2d'); g.scale(R, R); g.translate(-x0, -y0); draw(g);
+    }
+    c.drawImage(s, x + x0, y + y0, s.width / R, s.height / R);
+  }
+  function iconAt(name, x, y, size) { const p = size * 0.62; stamp('i' + name + size.toFixed(2), x, y, -p, -p, 2 * p, 2 * p, function (g) { A.icon(g, name, 0, 0, size); }); }
   const byY = function (p, q) { return p.y - q.y || p.id - q.id; };
   function kindOf(e) { return sim.a.bare || (e.slot < 0 && sim.lit(e)) ? 'bot' : 'suit'; }
   function put(e, kind, col, x, y, rot, sy, alpha) {
@@ -360,7 +375,9 @@
 
   function under() {
     const id = sim.a.id, S = sim;
-    if (id === 'sushi') S.plates.forEach(function (p) { ell(c, p.x, p.y + 3, 33, 25, 'rgba(0,0,0,.4)'); ell(c, p.x, p.y, 33, 25, '#fff', INK, 2.5); ell(c, p.x, p.y, 25, 18, '#E6EDF2'); A.icon(c, p.item, p.x, p.y - 4, 40); });
+    if (id === 'sushi') S.plates.forEach(function (p) {
+      stamp('plate' + p.item, p.x, p.y, -36, -30, 72, 62, function (g) { ell(g, 0, 3, 33, 25, 'rgba(0,0,0,.4)'); ell(g, 0, 0, 33, 25, '#fff', INK, 2.5); ell(g, 0, 0, 25, 18, '#E6EDF2'); A.icon(g, p.item, 0, -4, 40); });
+    });
     else if (id === 'factory') {
       S.a.conveyors.forEach(function (r) {
         c.save(); c.beginPath(); c.rect(r.x + 4, r.y + 4, r.w - 8, r.h - 8); c.clip();
@@ -375,7 +392,8 @@
       }
     } else if (id === 'bomb') {
       S.bombs.forEach(function (m) { const u = 0.35 + 0.65 * (1 - m.t / m.dur); ell(c, m.x, m.y, m.r * u, m.r * 0.62 * u, 'rgba(0,0,0,.72)'); });
-      S.walls.forEach(function (w) { box(c, w.x, w.y - 10, w.w, w.h + 10, 3, '#EDEAE4', INK, 2); c.fillStyle = '#B9B2A8'; c.fillRect(w.x + 1, w.y + w.h - 7, w.w - 2, 6); });
+      // The walls never move: one picture of all of them, drawn over the bomb shadows.
+      stamp('walls', 0, 0, 0, 0, W, 810, function (g) { S.walls.forEach(function (w) { box(g, w.x, w.y - 10, w.w, w.h + 10, 3, '#EDEAE4', INK, 2); g.fillStyle = '#B9B2A8'; g.fillRect(w.x + 1, w.y + w.h - 7, w.w - 2, 6); }); });
     } else if (id === 'prison') {
       S.a.pads.forEach(function (p) { const off = S.dark > 0 || S.padCool > 0; box(c, p[0] - 54, p[1] - 24, 108, 48, 6, off ? '#7D3A42' : '#F25560', INK, 4); text(c, S.dark > 0 ? 'OFF' : 'LIGHTS', p[0], p[1] + 1, 22, off ? '#C99' : '#fff'); });
       if (S.dark <= 0) S.beams.forEach(function (m, i) {
@@ -395,12 +413,12 @@
     items.sort(byY);
     for (let i = 0; i < items.length; i++) {
       const e = items[i];
-      if (e.tree) { if (!skip.props) A.tree(c, e.tree[0], e.tree[1], 1); }
-      else if (e.bush) { if (!skip.props) A.bush(c, e.bush[0], e.bush[1]); }
+      if (e.tree) { if (!skip.props) stamp('tree', e.tree[0], e.tree[1], -134, -262, 268, 290, function (g) { A.tree(g, 0, 0, 1); }); }
+      else if (e.bush) { if (!skip.props) stamp('bush', e.bush[0], e.bush[1], -150, -125, 300, 136, function (g) { A.bush(g, 0, 0); }); }
       else if (e.kid) {
         if (skip.props) continue;
         const k = e.kid, z = 1.42 * S.a.s; put({ dir: Math.PI / 2, swing: 0 }, 'suit', S.color, k.x, k.y);
-        A.icon(c, 'kid' + k.i, k.x, k.y - 40 * z, 46 * z);
+        iconAt('kid' + k.i, k.x, k.y - 40 * z, 46 * z);
         const by = k.y - 78 * z + Math.sin(S.t * 5) * 6; c.beginPath(); c.moveTo(k.x - 14, by - 18); c.lineTo(k.x + 14, by - 18); c.lineTo(k.x, by); c.closePath(); c.fillStyle = '#E5383B'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
       } else if (!skip.people) put(e, kindOf(e), S.color, e.x, e.y);
     }
@@ -422,7 +440,8 @@
       c.save(); c.beginPath(); c.rect(340, 20, 920, 178); c.clip();
       for (let i = -1; i < S.moves.length; i++) {
         if (i < 0) continue; const m = S.moves[i], x = mark + ((S.movesFrom + i * S.beat - S.t) / S.beat) * gap;
-        if (x > 1270) break; box(c, x + 6, 32, gap - 12, 154, 20, i === 0 ? '#F3F59B' : '#CFDC5B', '#fff', 6); move(m, x + gap / 2, 109);
+        if (x > 1270) break;
+        stamp('card' + (i === 0) + m.k + m.run, x, 32, 2, -4, gap - 4, 162, function (g) { const keep = c; c = g; try { box(c, 6, 0, gap - 12, 154, 20, i === 0 ? '#F3F59B' : '#CFDC5B', '#fff', 6); move(m, gap / 2, 77); } finally { c = keep; } });
       }
       c.restore(); c.fillStyle = '#fff'; c.fillRect(mark - 5, 8, 10, 202); c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(mark - 5, 8, 10, 202);
     } else if (id === 'gym' && S.count) {
@@ -454,7 +473,11 @@
     text(c, ['LOOK AT ME!', 'BEEP BOOP!', 'TA-DAAA!', 'NOTHING TO SEE HERE'][n], 800, 96, 100, '#fff'); c.restore();
   }
 
-  function pill(need, got, x, y, sz) { box(c, x, y, need.length * sz + 16, sz + 10, (sz + 10) / 2, INK, '#fff', 3); need.forEach(function (it, i) { const cx = x + 8 + (i + 0.5) * sz, cy = y + sz / 2 + 5; ell(c, cx, cy, sz * 0.42, sz * 0.42, !got || got[i] ? '#fff' : '#3A4356'); if (!got || got[i]) A.icon(c, it, cx, cy, sz * 0.72); }); }
+  function pill(need, got, x, y, sz) {
+    if (!got) return stamp('pill' + need.join() + sz, x, y, -4, -4, need.length * sz + 24, sz + 18, function (g) { const keep = c; c = g; try { pillDraw(need, null, 0, 0, sz); } finally { c = keep; } });
+    pillDraw(need, got, x, y, sz);
+  }
+  function pillDraw(need, got, x, y, sz) { box(c, x, y, need.length * sz + 16, sz + 10, (sz + 10) / 2, INK, '#fff', 3); need.forEach(function (it, i) { const cx = x + 8 + (i + 0.5) * sz, cy = y + sz / 2 + 5; ell(c, cx, cy, sz * 0.42, sz * 0.42, !got || got[i] ? '#fff' : '#3A4356'); if (!got || got[i]) A.icon(c, it, cx, cy, sz * 0.72); }); }
 
   // The player bar along the bottom. Its circles, icons and text cost the TV about half its frame rate when drawn
   // every frame, so it is drawn into its own canvas and copied, and redrawn only when something on it changes.
