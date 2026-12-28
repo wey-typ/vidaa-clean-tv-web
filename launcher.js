@@ -4,6 +4,7 @@ export const TILES = [
   { id: "five", label: "Five Alight" },
   { id: "unfindable", label: "Unfindable" },
   { id: "deepsea", label: "Deep Sea Crew" },
+  { id: "little", label: "Little World" },
 ];
 
 export const FIVE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/tv.html";
@@ -12,6 +13,7 @@ export const GAME_URLS = {
   five: FIVE_URL,
   unfindable: "https://wey-typ.github.io/vidaa-clean-tv-web/unfindable/",
   deepsea: "https://wey-typ.github.io/dsc-p2p/p2p/?tv=1",
+  little: "https://wey-typ.github.io/vidaa-clean-tv-web/little/tv.html",
 };
 
 export const KEYS = [
