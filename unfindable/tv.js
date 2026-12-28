@@ -418,7 +418,8 @@
         ell(c, m.x, m.y, 165, 78, 'rgba(255,214,110,.82)');
       });
     } else if (id === 'space') S.a.pads.forEach(function (p, i) {
-      ell(c, p[0], p[1], 44, 23, '#23264A', INK, 3); ell(c, p[0], p[1], 34, 17, S.flash[i] > 0 ? '#fff' : '#7FDDFF'); ell(c, p[0], p[1], 20, 10, null, '#2F8FC0', 3);
+      const on = S.flash[i] > 0;
+      stamp('pad' + on, p[0], p[1], -48, -27, 96, 54, function (g) { ell(g, 0, 0, 44, 23, '#23264A', INK, 3); ell(g, 0, 0, 34, 17, on ? '#fff' : '#7FDDFF'); ell(g, 0, 0, 20, 10, null, '#2F8FC0', 3); });
     });
   }
   function quarter(q) { const b = sim.a.bounds, x = sim.split[0], y = sim.split[1]; return { x: q & 1 ? x : b.x, y: q & 2 ? y : b.y, w: q & 1 ? b.x + b.w - x : x - b.x, h: q & 2 ? b.y + b.h - y : y - b.y }; }
@@ -453,7 +454,7 @@
     else if (id === 'space') S.a.pads.forEach(function (p, i) { if (S.flash[i] > 0) { c.fillStyle = 'rgba(150,232,255,' + (S.flash[i] * 1.1).toFixed(2) + ')'; c.fillRect(p[0] - 36, p[1] - 150, 72, 152); } });
     else if (id === 'club') {
       const fl = ['rgba(255,80,160,.09)', 'rgba(80,220,255,.09)', 'rgba(255,230,80,.08)'][Math.floor(S.t / S.beat) % 3]; c.fillStyle = fl; c.fillRect(45, 222, 1510, 575);
-      const mark = 520, gap = 168; box(c, 330, 14, 940, 190, 16, '#4CC3DC', INK, 5);
+      const mark = 520, gap = 168; stamp('board', 330, 14, -4, -4, 948, 198, function (g) { box(g, 0, 0, 940, 190, 16, '#4CC3DC', INK, 5); });
       c.save(); c.beginPath(); c.rect(340, 20, 920, 178); c.clip();
       for (let i = -1; i < S.moves.length; i++) {
         if (i < 0) continue; const m = S.moves[i], x = mark + ((S.movesFrom + i * S.beat - S.t) / S.beat) * gap;
