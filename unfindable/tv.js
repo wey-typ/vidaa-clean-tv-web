@@ -226,6 +226,8 @@
         players: list().map(function (p) { return { name: p.name, on: !!p.conn, direct: performance.now() - (p.direct || 0) < 1000, rtt: p.rtt }; }),
         sound: ac ? ac.state : 'none', ua: navigator.userAgent });
     }
+    // Test only: players in the current round cannot be knocked out, so a timing run lasts in Factory and Bomb stage.
+    if (d.k === 'immortal' && sim) { const k0 = sim.knock; sim.knock = function (o) { if (o.slot >= 0) return; return k0.apply(this, arguments); }; return reply({ ok: true }); }
     if (d.k === 'skip') { skip = d.v || {}; frames.length = 0; return reply({ skip: skip }); }
     if (d.k === 'tier') { tier = Math.max(0, Math.min(TIERS.length - 1, +d.v || 0)); fixed = true; slow = 0; resize(); frames.length = 0; return reply({ tier: tier, px: cv.width }); }
     if (d.k === 'snap' && !snapping) {
@@ -380,11 +382,19 @@
       stamp('plate' + p.item, p.x, p.y, -36, -30, 72, 62, function (g) { ell(g, 0, 3, 33, 25, 'rgba(0,0,0,.4)'); ell(g, 0, 0, 33, 25, '#fff', INK, 2.5); ell(g, 0, 0, 25, 18, '#E6EDF2'); A.icon(g, p.item, 0, -4, 40); });
     });
     else if (id === 'factory') {
-      S.a.conveyors.forEach(function (r) {
-        c.save(); c.beginPath(); c.rect(r.x + 4, r.y + 4, r.w - 8, r.h - 8); c.clip();
+      // The chevrons are one long strip picture per belt, slid along and cut to the belt.
+      S.a.conveyors.forEach(function (r, n) {
         const o = ((S.t * r.v) % 50 + 50) % 50, d = r.v > 0 ? 1 : -1;
-        for (let x = r.x - 50 + o; x < r.x + r.w + 50; x += 50) line(c, [x, r.y + 14, x + 13 * d, r.y + r.h / 2, x, r.y + r.h - 14], '#59616E', 6);
-        c.restore();
+        const key = 'belt' + n + '|' + R + '|' + r.w + 'x' + r.h + d;
+        let s = stamps[key];
+        if (!s) {
+          s = stamps[key] = document.createElement('canvas'); s.width = Math.ceil((r.w + 100) * R); s.height = Math.ceil(r.h * R);
+          const g = s.getContext('2d'); g.scale(R, R);
+          for (let x = 0; x < r.w + 100; x += 50) line(g, [x, 14, x + 13 * d, r.h / 2, x, r.h - 14], '#59616E', 6);
+        }
+        // The strip starts at r.x - 50 + o; show only the belt's inside, r.x + 4 to r.x + r.w - 4.
+        const sx = (54 - o) * R, sy = 4 * R;
+        c.drawImage(s, sx, sy, (r.w - 8) * R, (r.h - 8) * R, r.x + 4, r.y + 4, r.w - 8, r.h - 8);
       });
       if (S.press.phase === 'warn') {
         const q = quarter(S.press.q), u = 1 - S.press.t / S.press.dur;
