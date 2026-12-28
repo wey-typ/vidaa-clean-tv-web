@@ -226,6 +226,7 @@
         players: list().map(function (p) { return { name: p.name, on: !!p.conn, direct: performance.now() - (p.direct || 0) < 1000, rtt: p.rtt }; }),
         sound: ac ? ac.state : 'none', ua: navigator.userAgent });
     }
+    if (d.k === 'skip') { skip = d.v || {}; frames.length = 0; return reply({ skip: skip }); }
     if (d.k === 'tier') { tier = Math.max(0, Math.min(TIERS.length - 1, +d.v || 0)); fixed = true; slow = 0; resize(); frames.length = 0; return reply({ tier: tier, px: cv.width }); }
     if (d.k === 'snap' && !snapping) {
       snapping = true;
@@ -483,11 +484,11 @@
     if (phase === 'play' && sim.distractT > 0) distraction();
     else {
       c.save(); c.beginPath(); c.rect(0, 0, W, 810); c.clip(); c.translate(sx, sy); c.drawImage(bg, 0, 0, W, 810);
-      if (phase === 'play') { under(); for (let i = 0; i < sim.ents.length; i++) if (sim.ents[i].dead) fallen(sim.ents[i]); crowd(); over(); }
+      if (phase === 'play') { if (!skip.under) under(); for (let i = 0; i < sim.ents.length; i++) if (sim.ents[i].dead) fallen(sim.ents[i]); if (!skip.crowd) crowd(); if (!skip.over) over(); }
       c.restore();
     }
     if (sim.need && !sim.expert && phase === 'play') pill(sim.need, null, 1600 - 4 * 66 - 34, 14, 66);
-    hud();
+    if (!skip.hud) hud();
     if (phase === 'intro') {
       box(c, 250, 170, 1100, 470, 40, '#fff', INK, 8); text(c, sim.a.name, 800, 262, 104, INK); text(c, sim.a.twist, 800, 352, 40, '#4A5262', 'center', BODY);
       if (sim.need) pill(sim.need, null, 800 - 4 * 70 - 8, 400, 140);
@@ -578,7 +579,7 @@
   }
 
   // ---------- main loop ----------
-  let last = performance.now(), slow = 0, fixed = false, frames = [], drawMs = 0;
+  let last = performance.now(), slow = 0, fixed = false, frames = [], drawMs = 0, skip = {};
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = now - last; last = now;
