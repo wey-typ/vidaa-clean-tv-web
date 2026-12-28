@@ -350,6 +350,7 @@
     }
     c.drawImage(s, x + x0, y + y0, s.width / R, s.height / R);
   }
+  let wallsImg = null, wallsFor = null, wallsR = 0;
   function iconAt(name, x, y, size) { const p = size * 0.62; stamp('i' + name + size.toFixed(2), x, y, -p, -p, 2 * p, 2 * p, function (g) { A.icon(g, name, 0, 0, size); }); }
   const byY = function (p, q) { return p.y - q.y || p.id - q.id; };
   function kindOf(e) { return sim.a.bare || (e.slot < 0 && sim.lit(e)) ? 'bot' : 'suit'; }
@@ -392,8 +393,14 @@
       }
     } else if (id === 'bomb') {
       S.bombs.forEach(function (m) { const u = 0.35 + 0.65 * (1 - m.t / m.dur); ell(c, m.x, m.y, m.r * u, m.r * 0.62 * u, 'rgba(0,0,0,.72)'); });
-      // The walls never move: one picture of all of them, drawn over the bomb shadows.
-      stamp('walls', 0, 0, 0, 0, W, 810, function (g) { S.walls.forEach(function (w) { box(g, w.x, w.y - 10, w.w, w.h + 10, 3, '#EDEAE4', INK, 2); g.fillStyle = '#B9B2A8'; g.fillRect(w.x + 1, w.y + w.h - 7, w.w - 2, 6); }); });
+      // One picture of all the walls, drawn over the bomb shadows. A bomb that breaks walls makes a new list, so redraw then.
+      if (wallsFor !== S.walls || wallsR !== R) {
+        wallsImg = wallsImg || document.createElement('canvas'); wallsImg.width = cv.width; wallsImg.height = Math.round(810 * R);
+        const g = wallsImg.getContext('2d'); g.scale(R, R);
+        S.walls.forEach(function (w) { box(g, w.x, w.y - 10, w.w, w.h + 10, 3, '#EDEAE4', INK, 2); g.fillStyle = '#B9B2A8'; g.fillRect(w.x + 1, w.y + w.h - 7, w.w - 2, 6); });
+        wallsFor = S.walls; wallsR = R;
+      }
+      c.drawImage(wallsImg, 0, 0, W, 810);
     } else if (id === 'prison') {
       S.a.pads.forEach(function (p) { const off = S.dark > 0 || S.padCool > 0; box(c, p[0] - 54, p[1] - 24, 108, 48, 6, off ? '#7D3A42' : '#F25560', INK, 4); text(c, S.dark > 0 ? 'OFF' : 'LIGHTS', p[0], p[1] + 1, 22, off ? '#C99' : '#fff'); });
       if (S.dark <= 0) S.beams.forEach(function (m, i) {
