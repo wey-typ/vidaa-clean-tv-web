@@ -242,10 +242,14 @@
     }
     $('yn').textContent = me.name; $('you').classList.toggle('dark', G.LIGHT[st.slot]);
     const res = $('res'); res.textContent = '';
-    st.roster.forEach(function (p, i) { if (!p) return; const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); d.style.borderColor = G.COLORS[i]; a.textContent = p.name; b.textContent = p.score; d.appendChild(a); d.appendChild(b); res.appendChild(d); });
+    st.roster.forEach(function (p, i) { if (!p) return; const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); d.style.borderColor = G.COLORS[i]; a.textContent = p.name + (p.bot ? ' (computer)' : ''); b.textContent = p.score; d.appendChild(a); d.appendChild(b); res.appendChild(d); });
     [].forEach.call($('arenas').children, function (b) { b.setAttribute('aria-pressed', String(b.value === st.set.arena)); });
     if (!dirty) $('tv').textContent = st.set.target;
     $('exp').setAttribute('aria-pressed', String(st.set.expert)); $('exp').textContent = st.set.expert ? 'On' : 'Off';
+    const nb = st.set.bots || 0, hard = st.set.botLevel === 'hard';
+    $('bn').textContent = nb; $('blrow').style.display = nb ? '' : 'none';
+    $('blv').textContent = hard ? 'Hard' : 'Easy'; $('blv').setAttribute('aria-pressed', String(hard));
+    $('blh').textContent = hard ? 'Sharp-eyed and quick' : 'Slow to notice, often wrong';
     $('start').textContent = st.phase === 'champion' ? 'Play again' : st.phase === 'scores' ? 'Next round' : st.roster.filter(Boolean).length > 1 ? 'Start' : 'Practise alone';
     $('newm').style.display = st.phase === 'lobby' ? 'none' : '';
     screen('menu');
@@ -260,6 +264,9 @@
   function repeat(el, d) { let h = 0, r = 0; const end = function () { clearTimeout(h); clearInterval(r); }; el.onpointerdown = function () { end(); bump(d); h = setTimeout(function () { r = setInterval(function () { bump(d); }, 70); }, 400); }; el.onpointerup = el.onpointercancel = el.onpointerleave = end; el.onclick = function (e) { if (e.detail === 0) bump(d); }; }
   repeat($('tm'), -1); repeat($('tp'), 1);
   $('exp').onclick = function () { tell({ t: 'set', expert: !st.set.expert }); };
+  $('bm').onclick = function () { tell({ t: 'set', bots: Math.max(0, (st.set.bots || 0) - 1) }); };
+  $('bp').onclick = function () { const free = 10 - st.roster.filter(function (p) { return p && !p.bot; }).length; tell({ t: 'set', bots: Math.min(free, (st.set.bots || 0) + 1) }); };
+  $('blv').onclick = function () { tell({ t: 'set', botLevel: st.set.botLevel === 'hard' ? 'easy' : 'hard' }); };
   $('start').onclick = function () { tell({ t: 'start' }); };
   $('newm').onclick = function () { tell({ t: 'lobby' }); };
   $('opt').onclick = function () { letGo(); $('sheet').classList.add('on'); };

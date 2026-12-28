@@ -26,14 +26,23 @@
   // ---------- match state ----------
   const players = G.COLORS.map(function () { return null; });
   const onWhite = function (i) { return G.LIGHT[i] ? INK : G.COLORS[i]; };
-  const set = { arena: 'random', target: 10, expert: false };
-  let phase = 'lobby', phaseT = 0, sim = null, champion = -1, lastDelta = {}, lastArena = '', lastHow = null, joinUrl = '', code = '', online = false, replaced = false, fx = [], shake = 0;
+  const set = { arena: 'random', target: 10, expert: false, bots: 0, botLevel: 'easy' };
+  let bots = [], aloneT = 0, phase = 'lobby', phaseT = 0, sim = null, champion = -1, lastDelta = {}, lastArena = '', lastHow = null, joinUrl = '', code = '', online = false, replaced = false, fx = [], shake = 0;
 
   function list() { return players.filter(Boolean); }
+  function people() { return players.filter(function (p) { return p && !p.bot; }); }
+  // Computer players take free seats, as many as the phones asked for. A phone that needs a seat takes one back.
+  function seatBots() {
+    if (phase === 'play' || phase === 'intro') return;
+    const want = Math.max(0, Math.min(9, set.bots | 0));
+    let have = players.filter(function (p) { return p && p.bot; }).length;
+    for (let i = players.length - 1; i >= 0 && have > want; i--) if (players[i] && players[i].bot) { players[i] = null; have--; }
+    for (let i = 0; i < players.length && have < want; i++) if (!players[i]) { players[i] = { slot: i, pid: 'bot' + i, name: window.Bots.NAMES[i], score: 0, rtt: 0, conn: 0, gone: 0, bot: true }; have++; }
+  }
   function send(to, d) { const id = idOf[to]; if (link && id) link.send({ to: id, data: d }); }
   function push() {
-    save();
-    const roster = players.map(function (p) { return p && { name: p.name, score: p.score, on: !!p.conn }; });
+    seatBots(); save();
+    const roster = players.map(function (p) { return p && { name: p.name, score: p.score, on: !!(p.conn || p.bot), bot: !!p.bot }; });
     list().forEach(function (p) {
       if (!p.conn) return;
       const e = sim && phase === 'play' ? sim.human(p.slot) : null;
@@ -45,21 +54,23 @@
     });
   }
   // Remember who is who, so reloading the TV keeps colours and scores.
-  function save() { try { sessionStorage.setItem('match', JSON.stringify({ set: set, p: players.map(function (p) { return p && { pid: p.pid, name: p.name, score: p.score }; }) })); } catch (e) { /* storage off */ } }
+  function save() { try { sessionStorage.setItem('match', JSON.stringify({ set: set, p: players.map(function (p) { return p && { pid: p.pid, name: p.name, score: p.score, bot: !!p.bot }; }) })); } catch (e) { /* storage off */ } }
   try {
     const old = JSON.parse(sessionStorage.getItem('match'));
-    if (old) { Object.assign(set, old.set); old.p.forEach(function (p, i) { if (p) players[i] = { slot: i, pid: p.pid, name: p.name, score: p.score, rtt: 0, conn: 0, gone: performance.now() + 1 }; }); if (players.some(function (p) { return p && p.score; })) phase = 'scores'; }
+    if (old) { Object.assign(set, old.set); old.p.forEach(function (p, i) { if (p) players[i] = { slot: i, pid: p.pid, name: p.name, score: p.score, rtt: 0, conn: 0, gone: p.bot ? 0 : performance.now() + 1, bot: !!p.bot }; }); if (players.some(function (p) { return p && p.score; })) phase = 'scores'; }
   } catch (e) { /* nothing saved */ }
-  function go(ph) { phase = ph; phaseT = 0; list().forEach(function (p) { p.gaps = []; p.lastAt = 0; }); push(); }
+  function go(ph) { phase = ph; phaseT = 0; seatBots(); list().forEach(function (p) { p.gaps = []; p.lastAt = 0; }); push(); }
 
   function startRound() {
-    const ready = list().filter(function (p) { return p.conn; });
-    if (!ready.length) return;
+    const ready = list().filter(function (p) { return p.conn || p.bot; });
+    if (!ready.some(function (p) { return p.conn; })) return;
     if (phase === 'champion' || phase === 'lobby') list().forEach(function (p) { p.score = 0; });
     let id = set.arena;
     if (id === 'random') { do { id = G.ARENAS[Math.floor(Math.random() * G.ARENAS.length)].id; } while (id === lastArena); }
     lastArena = id;
     sim = new G.Sim({ arena: id, players: ready.map(function (p) { return p.slot; }), expert: set.expert });
+    bots = ready.filter(function (p) { return p.bot; }).map(function (p) { return new window.Bots.Bot(sim, p.slot, set.botLevel); });
+    aloneT = 0;
     fx = []; champion = -1; lastDelta = {}; bgFor = null; shake = 0;
     sfx('start'); go('intro');
   }
@@ -83,6 +94,7 @@
     let p = list().filter(function (q) { return q.pid === pid; })[0];
     if (!p) {
       let slot = players.indexOf(null);
+      if (slot < 0 && phase !== 'play' && phase !== 'intro') slot = players.findIndex(function (q) { return q.bot; });
       if (slot < 0 && phase !== 'play' && phase !== 'intro') slot = players.findIndex(function (q) { return !q.conn; });
       if (slot < 0) return send(conn, { t: 'full' });
       p = players[slot] = { slot: slot, pid: pid, score: 0, name: '', rtt: 0 };
@@ -137,7 +149,9 @@
       if (d.arena === 'random' || G.BY_ID[d.arena]) set.arena = d.arena;
       if (d.target) set.target = Math.max(1, Math.min(99, Math.round(+d.target) || 10));
       if (typeof d.expert === 'boolean') set.expert = d.expert;
-      push();
+      if (d.bots !== undefined) set.bots = Math.max(0, Math.min(9, Math.round(+d.bots) || 0));
+      if (d.botLevel === 'easy' || d.botLevel === 'hard') set.botLevel = d.botLevel;
+      seatBots(); push();
     } else if (d.t === 'start') startRound();
     else if (d.t === 'lobby') { list().forEach(function (q) { q.score = 0; }); sim = null; go('lobby'); }
   }
@@ -457,7 +471,7 @@
       if (slots) for (let k = 0; k < 4; k++) { ell(c, sx + k * gap, sy, r, r, sim.got[i][k] ? '#fff' : '#151A24', '#59616E', 2); if (sim.got[i][k]) A.icon(c, sim.need[k], sx + k * gap, sy, r * 1.67); }
       for (let k = 0; k < ey; k++) A.eyes(c, x + (big ? (slots ? 248 : 98) : (slots ? 124 : 28)) + k * (big ? 42 : 36), sy, big ? 8.5 : 7.5);
       text(c, String(p.score), x + w - (big ? 32 : 22), big ? 857 : two ? 839 : 857, big ? 42 : 30, '#fff'); c.globalAlpha = 1;
-      if (!p.conn) { box(c, x + w / 2 - (big ? 80 : 66), 788, big ? 160 : 132, 26, 13, INK); text(c, 'reconnecting…', x + w / 2, 802, big ? 20 : 17, '#fff', 'center', BODY); }
+      if (!p.conn && !p.bot) { box(c, x + w / 2 - (big ? 80 : 66), 788, big ? 160 : 132, 26, 13, INK); text(c, 'reconnecting…', x + w / 2, 802, big ? 20 : 17, '#fff', 'center', BODY); }
     });
   }
   function banner(s, col, sub) { box(c, 300, 300, 1000, sub ? 210 : 160, 30, '#fff', INK, 8); text(c, s, 800, sub ? 382 : 386, s.length > 24 ? 54 : 76, col); if (sub) text(c, sub, 800, 456, 34, '#4A5262', 'center', BODY); }
@@ -538,11 +552,11 @@
     for (let i = 0; i < players.length; i++) {
       const x = 80 + (i % 5) * 198, y = 272 + Math.floor(i / 5) * 160, p = players[i]; box(c, x, y, 186, 148, 20, p ? '#fff' : 'rgba(255,255,255,.4)', INK, p ? 4 : 2);
       if (p) {
-        figure('me', G.COLORS[i], x + 93, y + 94 + Math.sin(phaseT * 4 + i) * 2, p.conn ? 1 : 0.4);
-        text(c, p.name, x + 93, y + 113, fit(p.name, 26, 172), INK); text(c, p.conn ? (p.rtt ? 'signal ' + Math.max(1, Math.round(p.rtt / 2)) + ' ms' : 'connected') : 'reconnecting…', x + 93, y + 135, 17, '#4A5262', 'center', BODY);
+        figure('me', G.COLORS[i], x + 93, y + 94 + Math.sin(phaseT * 4 + i) * 2, p.conn || p.bot ? 1 : 0.4);
+        text(c, p.name, x + 93, y + 113, fit(p.name, 26, 172), INK); text(c, p.bot ? (set.botLevel === 'hard' ? 'Computer, hard' : 'Computer, easy') : p.conn ? (p.rtt ? 'signal ' + Math.max(1, Math.round(p.rtt / 2)) + ' ms' : 'connected') : 'reconnecting…', x + 93, y + 135, 17, '#4A5262', 'center', BODY);
       } else text(c, 'Join', x + 93, y + 76, 32, 'rgba(30,36,48,.45)');
     }
-    const n = list().length, a = set.arena === 'random' ? 'Random arena' : G.BY_ID[set.arena].name;
+    const n = people().length + (set.bots ? 1 : 0), a = set.arena === 'random' ? 'Random arena' : G.BY_ID[set.arena].name;
     box(c, 80, 600, 980, 92, 24, INK); text(c, 'First to ' + set.target + '   ·   ' + a + (set.expert ? '   ·   Expert' : ''), 570, 647, 40, '#fff');
     text(c, !online ? 'Connecting to the game server…' : n === 0 ? 'Waiting for players' : n === 1 ? 'Start to practise, or wait for a rival' : 'Press Start on any phone', 1335, 672, 30, INK, 'center', BODY);
     crowdRow(850, 15, phaseT);
@@ -577,10 +591,16 @@
       if (phase === 'play' && away > 12000 && sim && sim.human(p.slot)) sim.drop(p.slot);
       if ((phase === 'lobby' && away > 12000) || ((phase === 'scores' || phase === 'champion') && away > 60000)) { players[p.slot] = null; push(); }
     });
-    if (phase !== 'lobby' && !list().length) { sim = null; go('lobby'); }
+    if (phase !== 'lobby' && !people().length) { sim = null; go('lobby'); }
     if (phase === 'intro' && phaseT > (sim.need ? 4.6 : 3)) go('play');
     if (phase === 'play') {
       const n = Math.max(1, Math.ceil(dt * 60 - 0.2));
+      // Computer players decide once a frame. With no phone player left in the round they finish it off,
+      // and after 25 seconds of that the round ends anyway.
+      const alone = bots.length && !sim.aliveHumans().some(function (e) { return players[e.slot] && !players[e.slot].bot; });
+      aloneT = alone ? aloneT + dt : 0;
+      if (aloneT > 25 && sim.ending < 0) { sim.ending = 0.5; sim.how = 'standing'; }
+      for (let b = 0; b < bots.length; b++) bots[b].update(dt, alone);
       for (let i = 0; i < n; i++) sim.step(dt / n);
       const ev = sim.events; sim.events = []; ev.forEach(handle); music();
       if (sim.over) endRound(false);
