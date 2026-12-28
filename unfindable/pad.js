@@ -120,30 +120,82 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) letGo(); else if (!moved && link) link.wake(); });
   window.addEventListener('blur', letGo);
 
+  // ---------- button layout: positions saved per phone, separately for portrait and landscape ----------
+  // x, y: centre as a share of the screen; s: diameter as a share of the screen's short side.
+  const DEFAULT = {
+    landscape: { stick: { x: 0.2, y: 0.6 }, punch: { x: 0.8, y: 0.65, s: 0.5 }, run: { x: 0.59, y: 0.3, s: 0.3 }, look: { x: 0.86, y: 0.23, s: 0.3 } },
+    portrait: { stick: { x: 0.3, y: 0.76 }, punch: { x: 0.74, y: 0.8, s: 0.44 }, run: { x: 0.8, y: 0.57, s: 0.28 }, look: { x: 0.42, y: 0.55, s: 0.28 } }
+  };
+  const PARTS = ['punch', 'run', 'look'];
+  let saved = {}; try { saved = JSON.parse(store.get('layout') || '{}') || {}; } catch (e) { saved = {}; }
+  function orient() { return window.innerWidth > window.innerHeight ? 'landscape' : 'portrait'; }
+  function layout() { const o = orient(), d = DEFAULT[o], m = saved[o] || {}, out = {}; ['stick'].concat(PARTS).forEach(function (k) { out[k] = Object.assign({}, d[k], m[k]); }); return out; }
+  function place() {
+    const W = window.innerWidth, H = window.innerHeight, v = Math.min(W, H), l = layout();
+    PARTS.forEach(function (k) {
+      const el = $(k), d = Math.round(l[k].s * v);
+      el.style.width = el.style.height = d + 'px'; el.style.left = (l[k].x * W - d / 2) + 'px'; el.style.top = (l[k].y * H - d / 2) + 'px';
+      el.style.setProperty('--fs', Math.max(15, Math.round(d * (k === 'punch' ? 0.17 : 0.15))) + 'px');
+    });
+    $('home').style.left = l.stick.x * W + 'px'; $('home').style.top = l.stick.y * H + 'px';
+    if (sid === null) { ring.style.left = l.stick.x * W + 'px'; ring.style.top = l.stick.y * H + 'px'; }
+  }
+  function keep(k, part) { const o = orient(); saved[o] = saved[o] || {}; saved[o][k] = Object.assign({}, layout()[k], part); store.set('layout', JSON.stringify(saved)); place(); }
+  window.addEventListener('resize', place);
+  window.addEventListener('orientationchange', function () { setTimeout(place, 200); });
+
   // ---------- touch controls ----------
   const R = 62, DEAD = 11, L = $('L'), ring = $('ring'), nub = $('nub');
-  let sid = null, ox = 0, oy = 0;
+  let sid = null, ox = 0, oy = 0, editing = false, sel = null;
   function stick(px, py) {
     let dx = px - ox, dy = py - oy; const d = Math.sqrt(dx * dx + dy * dy);
     // The ring follows the thumb, so turning back is instant and never needs a long drag.
     if (d > R) { ox += dx * (1 - R / d); oy += dy * (1 - R / d); dx *= R / d; dy *= R / d; ring.style.left = ox + 'px'; ring.style.top = oy + 'px'; }
     nub.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    nub.style.setProperty('--ex', (dx / R * 5).toFixed(1) + 'px'); nub.style.setProperty('--ey', (dy / R * 5).toFixed(1) + 'px');
     const nx = d < DEAD ? 0 : Math.round(dx / Math.min(d, R) * 100), ny = d < DEAD ? 0 : Math.round(dy / Math.min(d, R) * 100);
     if (nx !== x || ny !== y) { x = nx; y = ny; send(); }
   }
-  function unstick() { sid = null; L.classList.remove('on'); nub.style.transform = ''; ring.style.left = ring.style.top = ''; if (x || y) { x = y = 0; send(); } }
+  function unstick() { sid = null; L.classList.remove('on'); nub.style.transform = ''; nub.style.removeProperty('--ex'); nub.style.removeProperty('--ey'); place(); if (x || y) { x = y = 0; send(); } }
   function hold(el, id) { try { el.setPointerCapture(id); } catch (e) { /* pointer already gone */ } }
   L.addEventListener('pointerdown', function (e) {
-    e.preventDefault(); if (sid !== null) return;
-    sid = e.pointerId; hold(L, sid); const b = L.getBoundingClientRect(); ox = e.clientX - b.left; oy = e.clientY - b.top;
+    e.preventDefault(); if (editing || sid !== null) return;
+    sid = e.pointerId; hold(L, sid); ox = e.clientX; oy = e.clientY;
     ring.style.left = ox + 'px'; ring.style.top = oy + 'px'; L.classList.add('on');
   });
   L.addEventListener('pointermove', function (e) { if (e.pointerId === sid) stick(e.clientX, e.clientY); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (k) { L.addEventListener(k, function (e) { if (e.pointerId === sid) unstick(); }); });
 
+  // ---------- arranging the buttons ----------
+  function select(k) { sel = k; ['home'].concat(PARTS).forEach(function (q) { $(q).classList.toggle('sel', q === (k === 'stick' ? 'home' : k)); }); $('esm').disabled = $('ebg').disabled = !k || k === 'stick'; }
+  function draggable(el, k) {
+    let id = null, sx = 0, sy = 0, bx = 0, by = 0;
+    el.addEventListener('pointerdown', function (e) {
+      if (!editing) return; e.preventDefault(); e.stopPropagation();
+      id = e.pointerId; hold(el, id); sx = e.clientX; sy = e.clientY; const l = layout()[k]; bx = l.x; by = l.y; select(k);
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== id) return;
+      const W = window.innerWidth, H = window.innerHeight;
+      keep(k, { x: Math.max(0.05, Math.min(0.95, bx + (e.clientX - sx) / W)), y: Math.max(0.08, Math.min(0.95, by + (e.clientY - sy) / H)) });
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { el.addEventListener(t, function (e) { if (e.pointerId === id) id = null; }); });
+  }
+  draggable($('home'), 'stick'); PARTS.forEach(function (k) { draggable($(k), k); });
+  function resizeSel(f) { if (!sel || sel === 'stick') return; keep(sel, { s: Math.max(0.18, Math.min(0.62, layout()[sel].s * f)) }); }
+  $('esm').onclick = function () { resizeSel(1 / 1.12); };
+  $('ebg').onclick = function () { resizeSel(1.12); };
+  $('erst').onclick = function () { delete saved[orient()]; store.set('layout', JSON.stringify(saved)); select(null); place(); };
+  function arrange(on) {
+    editing = on; letGo(); $('sheet').classList.remove('on'); $('pad').classList.toggle('editing', on); document.body.classList.toggle('arranging', on); select(null);
+    if (on) { $('msg').classList.remove('on'); screen('pad'); place(); } else show();
+  }
+  $('arr').onclick = $('arr2').onclick = function () { arrange(true); };
+  $('edone').onclick = function () { arrange(false); };
+
   function key(el, down, up) {
     const ids = {};
-    el.addEventListener('pointerdown', function (e) { e.preventDefault(); ids[e.pointerId] = 1; hold(el, e.pointerId); el.classList.add('on'); down(); });
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); if (editing) return; ids[e.pointerId] = 1; hold(el, e.pointerId); el.classList.add('on'); down(); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (k) {
       el.addEventListener(k, function (e) { if (!ids[e.pointerId]) return; delete ids[e.pointerId]; if (!Object.keys(ids).length) { el.classList.remove('on'); if (up) up(); } });
     });
@@ -157,10 +209,16 @@
   document.addEventListener('touchmove', function (e) { if (!$('menu').contains(e.target)) e.preventDefault(); }, { passive: false });
   ['gesturestart', 'contextmenu', 'dblclick'].forEach(function (k) { document.addEventListener(k, function (e) { e.preventDefault(); }); });
 
+  // Distractions left, drawn as pairs of eyes like on the TV.
+  function eyes(n) {
+    const box = $('eyes'); box.textContent = ''; $('look').classList.toggle('empty', !n); $('look').setAttribute('aria-label', 'Distract, ' + n + ' left');
+    for (let i = 0; i < n; i++) { const b = document.createElement('b'); b.appendChild(document.createElement('i')); b.appendChild(document.createElement('i')); box.appendChild(b); }
+  }
   // ---------- screens ----------
   function screen(id) { ['join', 'wait', 'menu', 'pad'].forEach(function (k) { $(k).classList.toggle('on', k === id); }); if (id !== 'pad') { letGo(); $('sheet').classList.remove('on'); } }
   function wait(t, p) { $('wt').textContent = t; $('wp').textContent = p; screen('wait'); }
   function show() {
+    if (editing) return screen('pad');
     if (moved) return wait('Opened in another tab', 'Close this one, or reload to play here.');
     if (!joined) return screen('join');
     if (!link || (!tvOn && !everIn)) return wait('Connecting…', 'Looking for the game on the TV.');
@@ -171,7 +229,7 @@
     document.documentElement.style.setProperty('--me', c);
     if (st.phase === 'play' || st.phase === 'intro') {
       const can = !!(G.BY_ID[st.arena] && G.BY_ID[st.arena].distract);
-      $('pad').classList.toggle('nolook', !can); $('eyes').textContent = st.eyes + ' left'; $('look').style.opacity = st.eyes ? 1 : 0.35;
+      $('pad').classList.toggle('nolook', !can); eyes(st.eyes);
       $('tn').textContent = me.name;
       let t = '', p = '';
       if (!st.inRound) { t = 'You are in next round'; p = 'Watch the TV and look for the humans.'; }
@@ -205,6 +263,7 @@
   $('start').onclick = function () { tell({ t: 'start' }); };
   $('newm').onclick = function () { tell({ t: 'lobby' }); };
   $('opt').onclick = function () { letGo(); $('sheet').classList.add('on'); };
+  place();
   $('cont').onclick = function () { $('sheet').classList.remove('on'); };
   $('stop').onclick = function () { tell({ t: 'end' }); $('sheet').classList.remove('on'); };
   function leave() { tell({ t: 'leave' }); joined = false; st = null; show(); }
@@ -217,10 +276,10 @@
     joined = true; store.set('name', $('name').value); $('name').blur();
     try { awake = awake || new window.NoSleep(); const r = awake.enable(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* screen may dim, game still works */ }
     const el = document.documentElement;
-    if (/Android/.test(navigator.userAgent) && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(function () { return screen_lock(); }).catch(function () {});
+    // Full screen on Android; the phone may be held either way, so the orientation is not locked.
+    if (/Android/.test(navigator.userAgent) && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
     if (link && link.isOpen()) hello(); else connect(); show();
   }
-  function screen_lock() { return window.screen.orientation && window.screen.orientation.lock ? window.screen.orientation.lock('landscape') : null; }
   $('go').onclick = join;
   $('name').onkeydown = $('code').onkeydown = function (e) { if (e.key === 'Enter') join(); };
 })();
