@@ -84,7 +84,7 @@
 
   // ---------- phones ----------
   let link = null;
-  const byConn = {}, peers = {}, idOf = {}, connOf = {};
+  const byConn = {}, peers = {}, idOf = {}, connOf = {}, askedAt = {};
   let nextConn = 1;
   // The relay names phones by a stable id; the game expects small connection numbers.
   function connFor(id) { if (!connOf[id]) { while (idOf[nextConn]) nextConn = nextConn % 255 + 1; connOf[id] = nextConn; idOf[nextConn] = id; } return connOf[id]; }
@@ -201,6 +201,9 @@
         if (m.type === 'leave') { if (connOf[m.from]) message(connOf[m.from], { t: 'bye' }); return; }
         if (m.type !== 'msg' || !m.data) return;
         const conn = connFor(m.from), d = m.data;
+        // A phone we have no player for is still talking: it missed its seat (say, a late "leave" from its old
+        // connection arrived after it came back). Ask it to say hello again, at most every 2 seconds.
+        if (!byConn[conn] && d.t !== 'hello' && d.t !== 'probe' && performance.now() - (askedAt[conn] || 0) > 2000) { askedAt[conn] = performance.now(); send(conn, { t: 'again' }); }
         if (d.t === 'in') { if (Array.isArray(d.b)) input(conn, Uint8Array.from(d.b), 0, false); return; }
         if (d.t === 'ka') return;
         if (d.t === 'probe') { if (testMode) probe(m.from, d); return; }

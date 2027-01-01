@@ -84,6 +84,7 @@
     else if (d.t === 'pong') pong(d.n);
     else if (d.t === 'rtc') signal(d);
     else if (d.t === 'buzz') { if (navigator.vibrate) navigator.vibrate(d.ms); }
+    else if (d.t === 'again') { if (joined && !moved) hello(); }
     else if (d.t === 'full') { full = true; show(); }
     else if (d.t === 'moved') { moved = true; joined = false; if (link) link.close(); link = null; show(); }
     else if (d.t === 'music') music(d.st);
