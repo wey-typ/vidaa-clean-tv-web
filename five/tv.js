@@ -2,7 +2,8 @@
 import { layoutOf } from "./board.js";
 import { CORNERS } from "./rules.js";
 import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
-import { connect, randomCode } from "./net.js";
+import { connect, randomCode } from "./net.js?v=20270102";
+import { hub } from "../games/bridge.js?v=20270102";
 import { qrSvg } from "./qr.js";
 import { TEAM, SUIT_COLOR, cardWords, cardFace, chip, avatar, icon, esc, isWild, isSnuff } from "./look.js";
 import { play, unlock, setSound, setMusic } from "./sound.js";
@@ -16,16 +17,22 @@ const params = new URLSearchParams(location.search);
 const laptop = params.get("screen") === "laptop";
 const HOME_URL = laptop ? "./" : "../";
 const demo = params.get("demo");
+// Inside the Games app: it holds the connection, the code and the music player, and leaving goes back to its menu.
+const games = hub();
+const KEEP = games ? "five.hub." : "five.";
+const leave = () => (games ? games.exit() : (location.href = HOME_URL));
+const LEAVE = games ? "Leave to Games" : "Leave to Home";
+if (games) $("backto").textContent = "Games";
 
 // ---------- storage ----------
 const store = {
-  get(k) { try { return JSON.parse(localStorage.getItem("five." + k)); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem("five." + k, JSON.stringify(v)); } catch (e) { /* storage full or off */ } },
+  get(k) { try { return JSON.parse(localStorage.getItem(KEEP + k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(KEEP + k, JSON.stringify(v)); } catch (e) { /* storage full or off */ } },
 };
 
 // ---------- host + network ----------
 let conn = null, connState = "connecting";
-let code = store.get("code") || randomCode();
+let code = games ? games.room.code : store.get("code") || randomCode();
 let refusals = 0;
 const saved = demo ? null : store.get("save");
 
@@ -34,7 +41,7 @@ const queueRender = () => { if (!renderQueued) { renderQueued = true; requestAni
 
 // YouTube Music chosen from the phones, in a small corner player. Our own tune pauses while it plays.
 let ytPlaying = false;
-const music = createTvMusic({
+const music = games ? { handle: () => false, resend() {}, unlock() {} } : createTvMusic({
   send: (data) => conn && conn.send({ to: "*", data }),
   onPlaying: (v) => { if (v !== ytPlaying) { ytPlaying = v; queueRender(); } },
 });
@@ -66,6 +73,7 @@ function startNetwork() {
       if (m.type === "join") music.resend();
       host.onRelay(m);
     },
+    onMusic: (playing, on) => { ytPlaying = playing; document.body.classList.toggle("ytm-on", on); queueRender(); },
     onRefused: (c) => {
       if (c !== 4009) return true;
       // The room is still held by our previous page (it closes within seconds), or by someone else.
@@ -104,6 +112,7 @@ function seatOrder(s) {
 let seatsSeen = 0, overTimer = null;
 function render() {
   const s = host.snapshot();
+  if (games) games.setPlaying(s.screen !== "lobby");
   setSound(s.settings.sound !== "off");
   if (!demo) setMusic(s.settings.music !== "off" && !ytPlaying);
   if (s.screen === "lobby" && s.seats.length > seatsSeen) sfx("join");
@@ -149,9 +158,9 @@ const LANTERN = "M9 2h6v2h1.5a1 1 0 0 1 1 1v1.2c1.9 1.3 3 3.6 3 6.3 0 3.2-1.6 5.
 function renderLobby(s) {
   $("lamp").innerHTML = icon("lantern");
   $("code").textContent = code;
-  const url = PHONE_URL + "?c=" + code;
+  const url = games ? games.room.url : PHONE_URL + "?c=" + code;
   if ($("qr").dataset.url !== url) { $("qr").innerHTML = qrSvg(url, 288); $("qr").dataset.url = url; }
-  $("lobbyurl").textContent = "Link: wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
+  $("lobbyurl").textContent = "Link: wey-typ.github.io/vidaa-clean-tv-web/" + (games ? "games" : "five/p.html");
   drawGarland(s.seats.length);
   $("conn").textContent = demo ? "Demo mode (offline)" : connState === "open" ? "" : "Connecting to the game service…";
   const n = s.seats.length;
@@ -431,7 +440,7 @@ function openOverMenu(s) {
       { label: "Play again", act: () => { menu = null; host.playAgain(); } },
       { label: "Look at the board", act: () => { menu = { kind: "peek", title: "", items: [], i: 0 }; } },
       { label: "Back to the lobby", act: () => { menu = null; host.toLobby(); } },
-      { label: "Leave to Home", home: true, act: () => (location.href = HOME_URL) },
+      { label: LEAVE, home: true, act: leave },
     ], i: 0, hint: "Up / Down to choose · OK to select" };
 }
 
@@ -440,7 +449,7 @@ function openLeaveMenu() {
     { label: "Keep playing", act: () => (menu = null) },
     { label: "Game settings", act: () => openSettings() },
     { label: "End this game (back to the lobby)", act: () => { menu = null; host.toLobby(); } },
-    { label: "Leave to Home", home: true, act: () => (location.href = HOME_URL) },
+    { label: LEAVE, home: true, act: leave },
   ], i: 0 };
 }
 
@@ -449,7 +458,7 @@ function openLeaveMenu() {
 function press(key, fromPhone) {
   const s = host.snapshot();
   const it0 = menu && menu.items[menu.i];
-  if (fromPhone && key === "ok" && it0 && it0.home) { sfx("nope"); return; }
+  if (fromPhone && key === "ok" && it0 && it0.home && !games) { sfx("nope"); return; }
   if (fromPhone && key === "back" && !menu && s.screen === "lobby") { sfx("nope"); return; }
   sfx(key === "ok" ? "select" : key === "back" ? "back" : "move");
   if (menu && menu.kind === "peek") { menu = null; render(); return; }
@@ -470,7 +479,7 @@ function press(key, fromPhone) {
 function lobbyKey(key, s) {
   const order = seatOrder(s), btns = lobbyButtons(s);
   const f = lobbyFocus;
-  if (key === "back") { location.href = HOME_URL; return; }
+  if (key === "back") { leave(); return; }
   if (f.area === "btns") {
     if (key === "left") f.i = Math.max(0, f.i - 1);
     else if (key === "right") f.i = Math.min(btns.length - 1, f.i + 1);

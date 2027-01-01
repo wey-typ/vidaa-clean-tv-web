@@ -2,10 +2,12 @@
 (function () {
   'use strict';
   const $ = function (id) { return document.getElementById(id); }, G = window.Game;
-  const store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
+  const games = window.Relay.games; // set inside the Games app: already connected, with a name
+  const store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { if (games && (k === 'name' || k === 'code')) return; try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
   let pid = store.get('pid');
+  if (games) pid = games.me.id;
   if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('pid', pid); }
-  $('name').value = store.get('name') || '';
+  $('name').value = games ? games.me.name : store.get('name') || '';
   // The QR code carries the room code, so people who scan it never have to type it.
   const scanned = window.Relay.cleanCode((/[?&]c=([A-Za-z]{4})/.exec(location.search) || [])[1]);
   $('code').value = scanned || window.Relay.cleanCode(store.get('code'));
@@ -290,6 +292,7 @@
 
   let awake = null;
   function join() {
+    if (games) { joined = true; if (link) hello(); else connect(); show(); return; }
     $('code').value = window.Relay.cleanCode($('code').value) || $('code').value.trim().toUpperCase();
     if (!window.Relay.cleanCode($('code').value)) { $('code').style.display = ''; $('err').textContent = 'Type the 4 letters shown on the TV.'; $('code').focus(); return; }
     joined = true; store.set('name', $('name').value); $('name').blur();
@@ -300,5 +303,6 @@
     if (link && link.isOpen()) hello(); else connect(); show();
   }
   $('go').onclick = join;
+  if (games) { $('name').style.display = $('code').style.display = 'none'; $('go').textContent = 'Play'; join(); }
   $('name').onkeydown = $('code').onkeydown = function (e) { if (e.key === 'Enter') join(); };
 })();

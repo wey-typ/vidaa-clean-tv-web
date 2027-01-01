@@ -8,11 +8,20 @@
   // STUN lets a phone and the TV find a direct Wi-Fi route without the old server's address fix-up.
   const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
 
+  const games = hub();
+
   function randomCode() { let s = ''; for (let i = 0; i < 4; i++) s += LETTERS[Math.floor(Math.random() * 24)]; return s; }
   function cleanCode(s) { s = String(s || '').toUpperCase().replace(/[^A-Z]/g, ''); return /^[A-HJ-NP-Z]{4}$/.test(s) ? s : ''; }
 
+  // Inside the Games app (../games/bridge.js) the outer page holds the connection. This is hub() from there, for plain scripts.
+  function hub() {
+    try { return window.parent !== window && /[?&]hub=1(&|$)/.test(location.search) && window.parent.gamesHub ? window.parent.gamesHub.port : null; } catch (e) { return null; }
+  }
+
   // opts: role, code, id (phones), onOpen(), onMessage(m), onRefused(code) -> true to keep retrying, onClose()
   function open(opts) {
+    if (games) return games.attach({ onReady: function () { opts.onOpen && opts.onOpen(); }, onMessage: function (m) { opts.onMessage && opts.onMessage(m); },
+      onClose: function () { opts.onClose && opts.onClose(); }, onMusic: function (playing, on) { opts.onMusic && opts.onMusic(playing, on); } });
     let ws = null, stopped = false, delay = 500, timer = 0, ka = 0;
     function connect() {
       if (stopped) return;
@@ -49,5 +58,5 @@
     };
   }
 
-  window.Relay = { open: open, randomCode: randomCode, cleanCode: cleanCode, ICE: ICE };
+  window.Relay = { open: open, randomCode: randomCode, cleanCode: cleanCode, ICE: ICE, games: games };
 })();

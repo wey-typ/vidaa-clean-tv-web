@@ -1,7 +1,8 @@
 // Five Alight — phone page. Usually a controller: it shows your own hand and sends what you want to do; the TV
 // (or laptop) decides everything. With ?host=1 this phone also runs the game itself for a phones-only game: then
 // every phone draws the board and players tap squares directly.
-import { connect, randomId, randomCode } from "./net.js";
+import { connect, randomId, randomCode } from "./net.js?v=20270102";
+import { hub } from "../games/bridge.js?v=20270102";
 import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
 import { qrSvg } from "./qr.js";
 import { createBoard } from "./phoneboard.js";
@@ -15,15 +16,18 @@ document.addEventListener("pointerdown", unlock, { capture: true });
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const PHONE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/p.html";
+const games = hub(); // inside the Games app: already connected, with a name
+const KEEP = games ? "fivep.hub." : "fivep.";
 const store = {
-  get: (k) => { try { return localStorage.getItem("fivep." + k); } catch (e) { return null; } },
-  set: (k, v) => { try { localStorage.setItem("fivep." + k, v); } catch (e) { /* private mode */ } },
-  del: (k) => { try { localStorage.removeItem("fivep." + k); } catch (e) { /* private mode */ } },
+  get: (k) => { try { return localStorage.getItem(KEEP + k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(KEEP + k, v); } catch (e) { /* private mode */ } },
+  del: (k) => { try { localStorage.removeItem(KEEP + k); } catch (e) { /* private mode */ } },
 };
 
 let id = store.get("id");
 if (!id) { id = randomId(); store.set("id", id); }
 let conn = null, st = null, joinedOnce = false, lostAt = null, lastTurnKey = null, wakeLock = null, helloSent = false;
+let satOut = false;                // left the lobby, inside the Games app (elsewhere that goes to the join screen)
 let screenless = false;           // the last state said there is no TV: draw the board here
 const hosting = params.get("host") === "1";
 let host = null, hostCode = null, hostConn = "connecting", refusals = 0;
@@ -372,11 +376,14 @@ function renderLobby() {
     $("lobbytitle").textContent = "You're in";
     $("lobbytext").textContent = st.remote && !screenless ? "Use the pad below like the TV remote: add players, change settings and start the game." :
       "Waiting for " + where() + " to start the game.";
+  } else if (satOut) {
+    $("lobbytitle").textContent = "You're sitting out";
+    $("lobbytext").textContent = "Tap below to join again.";
   } else {
     $("lobbytitle").textContent = "The game is full";
     $("lobbytext").textContent = "12 players at most.";
   }
-  $("sitbtn").style.display = st.screen === "lobby" && st.kicked ? "" : "none";
+  $("sitbtn").style.display = st.screen === "lobby" && !st.seated && (st.kicked || satOut) ? "" : "none";
   $("quitbtn").style.display = st.screen === "lobby" && st.seated ? "" : "none";
   setPad(st.screen === "lobby" && st.seated && st.remote && !screenless ? "remote" : st.screen !== "lobby" && st.seated && st.me && st.remote && st.tvMenu && !screenless ? "remote" : "off");
   const solo = l.seats.length <= 3;
@@ -470,8 +477,8 @@ $("backbtn").addEventListener("click", () => {
 });
 for (const b of [$("drawbtn"), $("drawpad")]) b.addEventListener("click", () => { play("pick"); if (navigator.vibrate) navigator.vibrate(20); send({ t: "draw" }); });
 $("passbtn").addEventListener("click", () => { if (!st) return; play("click"); send({ t: "pass", n: st.pub.n }); });
-$("quitbtn").addEventListener("click", () => { play("back"); send({ t: "quit" }); if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
-$("sitbtn").addEventListener("click", () => { play("click"); send({ t: "sit", name: store.get("name") }); });
+$("quitbtn").addEventListener("click", () => { play("back"); send({ t: "quit" }); if (games) { satOut = true; return; } if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
+$("sitbtn").addEventListener("click", () => { play("click"); satOut = false; send({ t: "sit", name: store.get("name") }); });
 
 // Keep the screen on during a game, and all the time on the host phone (where the browser allows it).
 async function keepAwake() {
@@ -483,8 +490,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------- start ----------
-show("join");
-if (hosting) {
+if (games) join("", games.me.name);
+else show("join");
+if (games) { /* no join screen */ } else if (hosting) {
   // This phone will run the game. The join screen asks only for a name.
   $("codebox").style.display = "none";
   $("joinbtn").textContent = "Open a room";

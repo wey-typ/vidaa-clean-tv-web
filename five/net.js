@@ -1,5 +1,7 @@
 // Connection to the matchmaker relay, with automatic reconnect.
 // The transport is hidden behind connect(): a later WebRTC path can slot in here without touching the game.
+import { hub } from "../games/bridge.js?v=20270102";
+
 export const RELAY = "wss://vct-relay.vct-relay.workers.dev/ws/";
 export const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I or O
 
@@ -12,6 +14,8 @@ export const randomId = () => Array.from({ length: 10 }, () => "abcdefghijkmnpqr
 //         onState(s)           "connecting" | "open" | "waiting",
 //         onRefused(code)      4004 no room / 4008 full / 4009 in use / 4010 opened elsewhere; return true to keep retrying }
 export function connect(opts) {
+  const games = hub();
+  if (games) return throughGames(games, opts);
   let ws = null, stopped = false, delay = 800, timer = null, lastHeard = Date.now();
   const url = () => RELAY + opts.code + "?role=" + opts.role + (opts.role === "phone" ? "&id=" + opts.id : "");
   const state = (s) => opts.onState && opts.onState(s);
@@ -100,5 +104,16 @@ export function connect(opts) {
       clearTimeout(timer); if (!ws) open();
     },
     isOpen: () => !!ws && ws.readyState === 1,
+    buffered: () => (ws ? ws.bufferedAmount : 0),
   };
+}
+
+// Inside the Games app the outer page holds the connection, so there is nothing to open, refuse or retry here.
+function throughGames(games, opts) {
+  return games.attach({
+    onReady() { opts.onState && opts.onState("open"); opts.onReady && opts.onReady(); },
+    onMessage(m) { if (!(m.type === "msg" && m.data && m.data.t === "ping")) opts.onMessage && opts.onMessage(m); },
+    onClose() { opts.onState && opts.onState("waiting"); },
+    onMusic(playing, on) { opts.onMusic && opts.onMusic(playing, on); },
+  });
 }

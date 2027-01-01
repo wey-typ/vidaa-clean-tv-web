@@ -6,6 +6,7 @@
   const BODY = '"Atkinson Hyperlegible",Verdana,sans-serif';
   const cv = document.getElementById('c');
   let c = cv.getContext('2d', { alpha: false });
+  const games = window.Relay.games, MATCH = games ? 'match.hub' : 'match'; // games: set when we run inside the Games app
   const debug = /[?&]debug/.test(location.search);
 
   // ---------- canvas size. Drops resolution by itself if the TV cannot keep up ----------
@@ -41,6 +42,7 @@
   }
   function send(to, d) { const id = idOf[to]; if (link && id) link.send({ to: id, data: d }); }
   function push() {
+    if (games) games.setPlaying(phase === 'play' || phase === 'intro' || phase === 'scores');
     seatBots(); save();
     const roster = players.map(function (p) { return p && { name: p.name, score: p.score, on: !!(p.conn || p.bot), bot: !!p.bot }; });
     list().forEach(function (p) {
@@ -54,9 +56,9 @@
     });
   }
   // Remember who is who, so reloading the TV keeps colours and scores.
-  function save() { try { sessionStorage.setItem('match', JSON.stringify({ set: set, p: players.map(function (p) { return p && { pid: p.pid, name: p.name, score: p.score, bot: !!p.bot }; }) })); } catch (e) { /* storage off */ } }
+  function save() { try { sessionStorage.setItem(MATCH, JSON.stringify({ set: set, p: players.map(function (p) { return p && { pid: p.pid, name: p.name, score: p.score, bot: !!p.bot }; }) })); } catch (e) { /* storage off */ } }
   try {
-    const old = JSON.parse(sessionStorage.getItem('match'));
+    const old = JSON.parse(sessionStorage.getItem(MATCH));
     if (old) { Object.assign(set, old.set); old.p.forEach(function (p, i) { if (p) players[i] = { slot: i, pid: p.pid, name: p.name, score: p.score, rtt: 0, conn: 0, gone: p.bot ? 0 : performance.now() + 1, bot: !!p.bot }; }); if (players.some(function (p) { return p && p.score; })) phase = 'scores'; }
   } catch (e) { /* nothing saved */ }
   function go(ph) { phase = ph; phaseT = 0; seatBots(); list().forEach(function (p) { p.gaps = []; p.lastAt = 0; }); push(); }
@@ -189,6 +191,7 @@
   const testMode = /[?&]test(&|=|$)/.test(location.search);
   const fixedRoom = testMode && window.Relay.cleanCode((location.search.match(/[?&]room=([^&]*)/) || [])[1]);
   if (fixedRoom) code = fixedRoom;
+  if (games) code = games.room.code;
   if (!code) newCode();
   let inUse = 0;
   function connect() {
@@ -215,6 +218,7 @@
         if (c === 4009 && ++inUse > 3 && !fixedRoom) { newCode(); setTimeout(connect, 0); return false; }
         return true;
       },
+      onMusic: function (playing, on) { ytPlaying = playing; document.body.classList.toggle('ytm-on', on); if (on !== ytOn) { ytOn = on; resize(); } },
       onClose: function () { online = false; Object.keys(byConn).forEach(function (k) { leave(+k, false); }); }
     });
   }
@@ -250,7 +254,7 @@
   }
   let qr = null, onNetwork = true;
   function info() {
-    joinUrl = new URL('pad.html', location.href.split(/[?#]/)[0]).href;
+    joinUrl = games ? games.room.url.split('?')[0] : new URL('pad.html', location.href.split(/[?#]/)[0]).href;
     qr = window.qrcode(0, 'M'); qr.addData(joinUrl + '?c=' + code); qr.make(); qrFor = '';
   }
   connect();
@@ -268,7 +272,7 @@
   // ---------- YouTube Music, chosen from the phones (shared player in ../ytmusic/) ----------
   // Our own beat (Nightclub, Gym) stops while YouTube plays; the game's sound effects stay on.
   let ytm = null, ytPlaying = false, ytOn = false;
-  import('../ytmusic/tv.js?v=1').then(function (mod) {
+  if (!games) import('../ytmusic/tv.js?v=1').then(function (mod) {
     ytm = mod.createTvMusic({
       send: function (data) { if (link) link.send({ to: '*', data: data }); },
       onPlaying: function (v) {
@@ -279,7 +283,10 @@
     });
     ytm.resend();
   }).catch(function (e) { console.error('ytmusic', e); });
-  document.addEventListener('keydown', function () { if (ytm) ytm.unlock(); });
+  document.addEventListener('keydown', function (e) {
+    if (ytm) ytm.unlock();
+    if (games && !e.repeat && [8, 27, 461, 10009].indexOf(e.keyCode) >= 0) { e.preventDefault(); games.back(); }
+  });
   audio();
   function tone(f, f2, len, vol, type, at) {
     if (!ac || ac.state !== 'running') return;
@@ -599,7 +606,7 @@
       text(c, 'Find the humans in the crowd. Punch them before they find you.', 86, 222, 33, INK, 'left', BODY);
       qrBox(1170, 36, 330); text(c, 'Scan to join', 1335, 400, 46, INK);
       // The address is long, so it goes on two lines: the site, then the page.
-      const addr = joinUrl.replace(/^https?:\/\//, '').replace(/\/pad\.html$/, '/pad'), cut = addr.lastIndexOf('/', addr.length - 5);
+      const addr = joinUrl.replace(/^https?:\/\//, '').replace(/\/pad\.html$/, '/pad').replace(/\/p\.html$/, ''), cut = addr.lastIndexOf('/', addr.length - 5);
       text(c, 'or open this on your phone', 1335, 434, 22, INK, 'center', BODY);
       text(c, addr.slice(0, cut + 1), 1335, 462, 20, INK, 'center', BODY);
       text(c, addr.slice(cut + 1), 1335, 488, 24, INK, 'center', BODY);

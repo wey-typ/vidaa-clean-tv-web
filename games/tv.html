@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Games</title>
+<style>
+@font-face{font-family:Fredoka;src:url(fredoka.woff2) format("woff2");font-weight:300 700}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#E3C183;color:#3A2A12;font:500 32px/1.2 Fredoka,sans-serif;cursor:none}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;background:url(img/village.webp) center/cover}
+#frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#1E2430}
+.v{display:none}[data-v=join] #vjoin,[data-v=menu] #vmenu,[data-v=load] #vload{display:block}[data-v=game] #stage{visibility:hidden}
+.wood{background:#FBF3DC;color:#4A2F18;border-radius:28px;box-shadow:0 10px 0 #C79A5B,0 20px 26px rgba(60,40,10,.28)}
+#card{position:absolute;left:440px;top:150px;width:1040px;padding:54px 60px;display:flex;gap:54px;align-items:center}
+#qr{width:380px;height:380px;background:#fff;border-radius:22px;padding:22px;flex:none}#qr svg{display:block;width:100%;height:100%}
+#card h1{font-size:78px;font-weight:600;line-height:1}#card p{margin:14px 0 8px}#code{font-size:112px;font-weight:700;letter-spacing:10px;color:#B23E18;line-height:1.1}#card small{font-size:26px;display:block;overflow-wrap:anywhere}
+#vmenu h1{position:absolute;left:60px;top:44px;font-size:74px;font-weight:600;line-height:1}
+#mini{position:absolute;right:60px;top:44px;padding:12px 28px;font-weight:600}#mini b{font-size:42px;letter-spacing:4px;color:#B23E18;font-weight:700;margin-left:10px}
+.place{position:absolute;top:748px;width:470px;text-align:center;padding:20px 16px 24px}.place b{display:block;font-size:50px;font-weight:600;line-height:1.1}.place span{font-size:28px}
+.ytm-on #mini{right:270px} /* on the menu the music player sits in the top corner */
+.place:nth-child(1){left:85px}.place:nth-child(2){left:725px}.place:nth-child(3){left:1365px}
+.place.on{box-shadow:0 0 0 9px #FFC93C,0 14px 0 9px #D99B12;transform:translateY(-16px)}
+#names{position:absolute;left:40px;right:40px;bottom:36px;display:flex;flex-wrap:wrap;gap:16px 18px;justify-content:center}
+#names div{display:flex;align-items:center;gap:12px;padding:7px 22px 7px 8px;border-radius:50px;font-weight:600;font-size:28px;white-space:nowrap}#names.many div{font-size:23px;padding-right:16px}
+#names i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:700}
+#note{position:absolute;left:50%;top:150px;transform:translateX(-50%);padding:18px 40px;font-size:36px;font-weight:600;white-space:nowrap}#note:empty{display:none}
+#vload div{position:absolute;left:560px;top:420px;width:800px;padding:56px;text-align:center;font-size:56px;font-weight:600}
+#ask{position:fixed;inset:0;z-index:5;background:rgba(20,16,8,.62);display:none;align-items:center;justify-content:center}#ask.on{display:flex}
+#ask>div{padding:50px 60px;text-align:center}#ask h2{font-size:54px;font-weight:600}#ask p{margin:10px 0 34px}#ask span{display:inline-block;margin:0 14px;padding:20px 44px;border-radius:24px;font-size:36px;font-weight:600;background:#EAD9B0;box-shadow:0 8px 0 #C79A5B}
+#ask span.on{box-shadow:0 0 0 8px #FFC93C,0 12px 0 8px #D99B12}
+#link{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:4;padding:10px 26px;border-radius:30px;background:#4A2F18;color:#fff;font-size:28px;display:none}#link.on{display:block}
+</style></head><body data-v="join">
+<div id="stage">
+<section class="v" id="vjoin"><div id="card" class="wood"><div id="qr"></div><div><h1>Games</h1><p>Scan with your phone's camera, or type this code</p><div id="code"></div><small>at <span id="addr"></span></small></div></div></section>
+<section class="v" id="vmenu"><div id="places"></div><h1>Pick a game</h1><div id="mini" class="wood">Join code<b id="code2"></b></div></section>
+<section class="v" id="vload"><div class="wood" id="loading"></div></section>
+<div id="note" class="wood" role="status"></div><div id="names"></div></div>
+<div id="frame"></div>
+<div id="ask" role="dialog"><div class="wood"><h2>Leave this game?</h2><p id="askp"></p><span>Keep playing</span><span>Go to Games</span></div></div>
+<div id="link">Connecting to the join service…</div>
+<script type="module" src="tv.js?v=20270102"></script></body></html>
