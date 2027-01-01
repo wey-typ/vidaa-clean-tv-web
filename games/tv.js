@@ -16,7 +16,11 @@ const store = {
 };
 
 let conn = null, online = false, refusals = 0;
-let code = store.get("code") || randomCode();
+// Test hook, only for scripts: ?test&room=ABCD fixes the code, and the page then answers {probe: 1} with its frame rate.
+const test = new URLSearchParams(location.search), testRoom = test.has("test") && /^[A-HJ-NP-Z]{4}$/.test(test.get("room") || "") ? test.get("room") : "";
+const times = [];
+if (testRoom) requestAnimationFrame(function tick(t) { times.push(t); if (times.length > 300) times.shift(); requestAnimationFrame(tick); });
+let code = testRoom || store.get("code") || randomCode();
 let frame = null, port = null, limit = 0, focus = 0, past = false, asking = -1;
 const joinUrl = () => new URL("p.html?c=" + code, location.href).href;
 const send = (to, data) => !!conn && conn.send({ to, data });
@@ -56,7 +60,7 @@ function focusFrame() { if (frame && asking < 0 && session.state().loaded) { fra
 const session = createSession({
   send, toGame: (m) => port && port.deliver(m), onOpen: openFrame,
   onClose: () => { closeFrame(); window.focus(); past = true; },
-  onChange: () => render(), save: (s) => store.set("save", s),
+  onChange: () => render(), save: (s) => { if (!testRoom) store.set("save", s); },
 });
 
 // ---------- drawing ----------
@@ -110,13 +114,18 @@ addEventListener("keydown", (e) => {
 
 // ---------- relay ----------
 function network() {
-  store.set("code", code);
+  if (!testRoom) store.set("code", code);
   conn = connect({
     code, role: "tv",
     onState: (s) => { const was = online; online = s === "open"; if (was && !online && port) port.down(); render(); },
     onReady: () => { refusals = 0; online = true; if (port) port.up(); session.allGone(); session.tellAll(); render(); },
     onMessage: (m) => {
       if (m.type === "msg" && m.data && m.data.m) { music.handle(m.data.m); return; }
+      if (testRoom && m.type === "msg" && m.data && m.data.probe) {
+        const gaps = times.slice(1).map((t, i) => t - times[i]);
+        send(m.from, { probe: { fps: +(1000 * gaps.length / (times[times.length - 1] - times[0])).toFixed(1), worst: Math.round(Math.max(...gaps)), view: document.body.dataset.v, game: session.state().game, size: [innerWidth, innerHeight], keys: document.activeElement.tagName } });
+        return;
+      }
       session.onRelay(m);
       if (m.type === "join") music.resend();
     },
@@ -130,6 +139,6 @@ function network() {
 
 function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); $("stage").style.transform = `translate(${(innerWidth - 1920 * k) / 2}px,${(innerHeight - 1080 * k) / 2}px) scale(${k})`; }
 addEventListener("resize", fit); fit();
-session.restore(store.get("save"));
+if (!testRoom) session.restore(store.get("save"));
 render();
 network();
