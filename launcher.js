@@ -2,7 +2,7 @@ export const TILES = [
   { id: "airplay", label: "AirPlay" },
   { id: "browser", label: "Browser" },
   { id: "games", label: "Games" },
-  { id: "little", label: "Little World" },
+  // Little World is off PKJ until it is finished. To bring it back: { id: "little", label: "Little World" }
 ];
 
 // Our games open from PKJ only; they have no tiles of their own on the TV's home.
