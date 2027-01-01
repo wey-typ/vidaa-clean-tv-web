@@ -1,7 +1,7 @@
 // The board drawn on a phone, for games played on phones only. Built once; each update only changes classes.
 import { layoutOf } from "./board.js";
 import { CORNERS } from "./rules.js";
-import { SUIT_COLOR, icon } from "./look.js";
+import { SUIT_COLOR, icon, art } from "./look.js?v=20270102e";
 
 const RANK = { T: "10" };
 
@@ -9,7 +9,7 @@ export function createBoard(el, onTap, layout = "lantern") {
   const BOARD = layoutOf(layout);
   let html = "";
   for (let i = 0; i < 100; i++) {
-    if (CORNERS.includes(i)) html += `<div class="bc free" data-cell="${i}">${icon("lantern")}</div>`;
+    if (CORNERS.includes(i)) html += `<div class="bc free" data-cell="${i}">${art("lantern-gold")}</div>`;
     else html += `<div class="bc" data-cell="${i}" style="--sc:${SUIT_COLOR[BOARD[i][1]]}"><b>${RANK[BOARD[i][0]] || BOARD[i][0]}</b>${icon(BOARD[i][1])}</div>`;
   }
   el.innerHTML = html;

@@ -7,7 +7,7 @@ import { parseLink } from "./link.js";
 const SIZE = 200;
 let apiPromise = null;
 
-function loadApi() {
+export function loadApi() {
   if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
   if (apiPromise) return apiPromise;
   apiPromise = new Promise((resolve, reject) => {

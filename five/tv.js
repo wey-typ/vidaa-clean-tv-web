@@ -1,11 +1,11 @@
 // Five Alight — TV page. The TV runs the game (host.js); this file draws it and handles the remote.
 import { layoutOf } from "./board.js";
 import { CORNERS } from "./rules.js";
-import { createHost, LEVELS, SETTING_CHOICES } from "./host.js?v=20270102c";
+import { createHost, LEVELS, SETTING_CHOICES } from "./host.js?v=20270102e";
 import { connect, randomCode } from "./net.js?v=20270102";
 import { hub } from "../games/bridge.js?v=20270102";
 import { qrSvg } from "./qr.js";
-import { TEAM, SUIT_COLOR, cardWords, cardFace, chip, avatar, icon, esc, isWild, isSnuff } from "./look.js";
+import { TEAM, SUIT_COLOR, cardWords, cardFace, chip, avatar, art, LANTERNS, character, icon, esc, isWild, isSnuff } from "./look.js?v=20270102e";
 import { play, unlock, setSound, setMusic } from "./sound.js";
 import { createTvMusic } from "../ytmusic/tv.js?v=20261227b";
 
@@ -51,10 +51,11 @@ const host = createHost({
   save: (s) => { if (!demo) store.set("save", s); },
   onChange: queueRender,
   saved,
-  here: games ? games.room.here : null, lobbyAway: games ? 30000 : 0,
+  here: games ? games.room.here : null, lobbyAway: games ? 30000 : 0, anyPhone: !!games,
   cpuDelay: demo ? 0 : 1500, aimShow: demo ? 0 : 900,
   // A seated phone can work the lobby, settings and menus like the remote.
   onKey: (k) => { unlock(); press(k, true); },
+  onSettings: () => { unlock(); if (!menu) { openSettings(); sfx("select"); render(); } },
   // Demo mode (?demo=game&moves=40) fast-forwards computer turns and stops after a number of moves.
   schedule: (fn, ms) => setTimeout(() => {
     const g = demo && host.snapshot().game;
@@ -144,20 +145,20 @@ function drawGarland(n) {
   if (lit === garlandLit) return;
   garlandLit = lit;
   const P = [[960, 26], [1380, 150], [1800, 26]];
-  let html = `<path d="M${P[0]} Q${P[1]} ${P[2]}" fill="none" stroke="#3A4180" stroke-width="3"/>`;
+  let html = `<path d="M${P[0]} Q${P[1]} ${P[2]}" fill="none" stroke="#4A5196" stroke-width="3"/>`;
   for (let k = 0; k < 5; k++) {
     const t = 0.12 + k * 0.19, u = 1 - t;
     const x = u * u * P[0][0] + 2 * u * t * P[1][0] + t * t * P[2][0];
     const y = u * u * P[0][1] + 2 * u * t * P[1][1] + t * t * P[2][1];
-    html += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 16}" stroke="#3A4180" stroke-width="3"/>` +
-      `<path class="lamp${k < lit ? " lit" : ""}" transform="translate(${x - 26} ${y + 12}) scale(2.2)" d="${LANTERN}"/>`;
+    if (k < lit) html += `<image href="art/glow-gold.webp" x="${x - 75}" y="${y - 27}" width="150" height="150"/>`;
+    html += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 16}" stroke="#4A5196" stroke-width="3"/>` +
+      `<image href="art/lantern-gold${k < lit ? "" : "-unlit"}.webp" x="${x - 38}" y="${y + 8}" width="76" height="76"/>`;
   }
   $("garland").innerHTML = html;
 }
-const LANTERN = "M9 2h6v2h1.5a1 1 0 0 1 1 1v1.2c1.9 1.3 3 3.6 3 6.3 0 3.2-1.6 5.9-4 7.2V21a1 1 0 0 1-1 1H8.5a1 1 0 0 1-1-1v-1.3c-2.4-1.3-4-4-4-7.2 0-2.7 1.1-5 3-6.3V5a1 1 0 0 1 1-1H9z";
 
 function renderLobby(s) {
-  $("lamp").innerHTML = icon("lantern");
+  if (!$("lamp").firstChild) $("lamp").innerHTML = art("lantern-gold");
   $("code").textContent = code;
   const url = games ? games.room.url : PHONE_URL + "?c=" + code;
   if ($("qr").dataset.url !== url) { $("qr").innerHTML = qrSvg(url, 288); $("qr").dataset.url = url; }
@@ -170,7 +171,7 @@ function renderLobby(s) {
   const order = seatOrder(s);
   const focusedSeat = lobbyFocus.area === "seats" ? order[lobbyFocus.i] : null;
   const seatRow = (x) => `<div class="seat${x.away ? " away" : ""}${focusedSeat && focusedSeat.id === x.id ? " focus" : ""}" data-seat="${order.indexOf(x)}">` +
-    `${avatar(x.team < 3 ? x.team : 0, x.name)}<span class="who"><span class="nm">${esc(x.name)}</span>` +
+    `${avatar(x.team < 3 ? x.team : 0, x.name, "", x.kind === "cpu")}<span class="who"><span class="nm">${esc(x.name)}</span>` +
     `${x.kind === "cpu" ? `<span class="tag2">Computer, ${x.level}</span>` : x.away ? '<span class="tag2">Away</span>' : ""}</span></div>`;
   const open = n < 12 ? '<div class="seat open">Open seat</div>' : "";
   let html = "";
@@ -185,6 +186,7 @@ function renderLobby(s) {
     if (stray.length) html += `<div class="team"><h3>No team</h3>${stray.map(seatRow).join("")}</div>`;
   }
   $("teams").innerHTML = html;
+  $("teams").classList.toggle("tight", Math.max(...Array.from($("teams").children, (x) => x.querySelectorAll(".seat").length)) > 5);
   const btns = lobbyButtons(s);
   if (lobbyFocus.area === "btns" && lobbyFocus.i >= btns.length) lobbyFocus.i = btns.length - 1;
   if (lobbyFocus.area === "seats" && lobbyFocus.i >= order.length) lobbyFocus = order.length ? { area: "seats", i: order.length - 1 } : { area: "btns", i: 0 };
@@ -215,7 +217,7 @@ function buildBoard(name) {
   let html = "";
   for (let i = 0; i < 100; i++) {
     const pos = `left:${(i % 10) * STEP}px;top:${Math.floor(i / 10) * STEP}px`;
-    if (CORNERS.includes(i)) html += `<div class="sq free" style="${pos}">${icon("lantern")}</div>`;
+    if (CORNERS.includes(i)) html += `<div class="sq free" style="${pos}">${art("lantern-gold")}</div>`;
     else html += `<div class="sq" style="${pos};--sc:${SUIT_INK[BOARD[i][1]]}">${face(BOARD[i])}<i class="bd"></i></div>`;
   }
   html += `<div id="cursor"></div>`;
@@ -305,7 +307,7 @@ function renderGame(s) {
   const g = s.game;
   if (!g) return;
   updateBoard(s);
-  $("wm2").innerHTML = icon("lantern") + "Five Alight";
+  if (!$("wm2").firstChild) $("wm2").innerHTML = art("lantern-gold") + "Five Alight";
   $("roomcode").innerHTML = demo ? "Demo" : `Rejoin code<b>${code}</b>`;
 
   const turnSeat = g.seats[g.turn];
@@ -314,7 +316,7 @@ function renderGame(s) {
   if (g.over) {
     tc = g.over.draw ? "#FFC93C" : TEAM[g.over.winner].color;
     ti = g.over.draw ? "#2A1E00" : TEAM[g.over.winner].ink;
-    html = `<div class="av round">${icon("lantern")}</div>` + (g.over.draw ? `<div class="txt"><div class="who">A draw</div><div class="what">No one could move.</div></div>`
+    html = `<div class="av face">${art(g.over.draw ? "lantern-gold" : LANTERNS[g.over.winner])}</div>` + (g.over.draw ? `<div class="txt"><div class="who">A draw</div><div class="what">No one could move.</div></div>`
       : `<div class="txt"><div class="who">${TEAM[g.over.winner].name} wins</div><div class="what">${winnersText(g)}</div></div>`);
   } else {
     tc = TEAM[turnSeat.team].color; ti = TEAM[turnSeat.team].ink;
@@ -323,7 +325,7 @@ function renderGame(s) {
     else if (turnSeat.kind === "cpu" || s.standIn.includes(turnSeat.id)) what = "Thinking";
     else if (s.awaySeat) what = "Away, waiting for their phone";
     else what = "Choosing a card on their phone";
-    html = avatar(turnSeat.team, turnSeat.name) + `<div class="txt"><div class="who">${esc(turnSeat.name)}</div><div class="what">${what}</div></div>` +
+    html = (turnSeat.kind === "cpu" && character(turnSeat.name) ? `<div class="av face">${art(character(turnSeat.name))}</div>` : avatar(turnSeat.team, turnSeat.name)) + `<div class="txt"><div class="who">${esc(turnSeat.name)}</div><div class="what">${what}</div></div>` +
       (s.aim ? cardBox(s.aim.card, "big") : "") + `<div id="clock"></div>`;
   }
   const t = $("turn");
@@ -340,7 +342,7 @@ function renderGame(s) {
   let sc = "";
   for (let k = 0; k < g.teams; k++) {
     const have = g.lines.filter((l) => l.team === k).length;
-    const lamps = Array.from({ length: g.need }, (_, j) => icon("lantern", j < have ? "lit" : "")).join("");
+    const lamps = Array.from({ length: g.need }, (_, j) => art(j < have ? "lantern-gold" : "lantern-gold-unlit")).join("");
     sc += `<div class="score" style="--tc:${TEAM[k].color}">${chip(k)}<span class="nm">${TEAM[k].name}</span><span class="lamps">${lamps}</span></div>`;
   }
   $("scores").innerHTML = sc;
@@ -349,7 +351,7 @@ function renderGame(s) {
     const away = p.kind === "phone" && !s.online.includes(p.id);
     const owes = g.manualDraw && g.owed && g.owed.includes(i) && !g.over && p.kind !== "cpu" && !s.standIn.includes(p.id) && !s.wanted.includes(i);
     const badge = owes ? `<span class="badge draw">Hasn't drawn</span>` : p.kind === "cpu" ? `<span class="badge">${cap(p.level)}</span>` : s.standIn.includes(p.id) ? `<span class="badge">Computer playing</span>` : away ? `<span class="badge away">Away</span>` : "";
-    return `<div class="pl${i === g.turn && !g.over ? " now" : ""}">${avatar(p.team, p.name)}<span class="nm">${esc(p.name)}</span>${badge}` +
+    return `<div class="pl${i === g.turn && !g.over ? " now" : ""}">${avatar(p.team, p.name, "", p.kind === "cpu")}<span class="nm">${esc(p.name)}</span>${badge}` +
       `<span class="cnt">${g.hands[i].length} cards</span>${g.tops[i] ? cardBox(g.tops[i], "mini") : '<div class="pc mini none"></div>'}</div>`;
   }).join("");
   $("footer").innerHTML = `<span>Draw pile: ${g.deck.length}${g.manualDraw ? " · Manual draw" : ""}</span><span>${g.need === 1 ? "1 line" : g.need + " lines"} to win · ${laptop ? "Click or Esc" : "Back"} for the menu</span>`;
@@ -381,6 +383,7 @@ function renderMenu() {
   o.classList.add("on");
   const items = menu.items.map((it, i) => `<div class="opt${i === menu.i ? " focus" : ""}" data-opt="${i}"><span>${it.label}</span>${it.value !== undefined ? `<span class="val">${it.value()}</span>` : ""}</div>`).join("");
   o.classList.toggle("peek", menu.kind === "peek");
+  o.classList.toggle("win", menu.kind === "over");
   if (menu.kind === "peek") { o.innerHTML = ""; return; }
   o.innerHTML = `<div class="panel ${menu.cls || ""}" style="${menu.tc ? "--tc:" + menu.tc : ""}"><h1>${menu.title}</h1>${menu.text ? `<p>${menu.text}</p>` : ""}${items}<div class="hint">${laptop ? "Click to choose · Esc to close" : menu.hint || "Up / Down to choose · OK to select · Back to close"}</div></div>`;
 }
@@ -435,7 +438,7 @@ function openAwayMenu(s) {
 function openOverMenu(s) {
   const g = s.game;
   menu = { kind: "over", cls: "win", tc: g.over.draw ? null : TEAM[g.over.winner].color,
-    title: g.over.draw ? "It's a draw" : `${chip(g.over.winner)}${TEAM[g.over.winner].name} wins!`,
+    title: g.over.draw ? "It's a draw" : `${art("trophy")}${TEAM[g.over.winner].name} wins!`,
     text: g.over.draw ? "Nobody could make another move." : winnersText(g) + " lit " + g.lines.filter((l) => l.team === g.over.winner).length + " lines.",
     items: [
       { label: "Play again", act: () => { menu = null; host.playAgain(); } },

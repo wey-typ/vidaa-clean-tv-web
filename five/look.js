@@ -20,6 +20,13 @@ export const SUIT_COLOR = { S: "#17171C", H: "#CC1F2F", D: "#CC1F2F", C: "#17171
 
 export const icon = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATH[name]}"/></svg>`;
 
+// Painted pieces (art/five-alight/ has the masters and the style guide).
+export const art = (name, cls = "") => `<img class="art ${cls}" src="art/${name}.webp" alt="" draggable="false">`;
+export const LANTERNS = ["lantern-amber", "lantern-jade", "lantern-violet"];
+// The computer players are characters; people are shown by their initial.
+const CHARACTERS = ["Lumen", "Wisp", "Ember", "Moth", "Flint", "Nova", "Pip", "Juno", "Orbit", "Sol", "Kit", "Rook"];
+export const character = (name) => (CHARACTERS.includes(name) ? name.toLowerCase() : "");
+
 const RANK = { T: "10" };
 const SUIT_NAME = { S: "spades", H: "hearts", D: "diamonds", C: "clubs" };
 export const isWild = (c) => c === "JD" || c === "JC";
@@ -39,7 +46,7 @@ export function cardFace(card, extra = "") {
   const corner = `<span class="corner"><b>${RANK[card[0]] || card[0]}</b>${icon(card[1])}</span>`;
   if (isWild(card) || isSnuff(card)) {
     const kind = isWild(card) ? "wild" : "snuff";
-    return `<div class="cf jack ${kind} ${extra}" style="--sc:${SUIT_COLOR[card[1]]}">${corner}<span class="mid">${icon(kind)}<i>${isWild(card) ? "Wild" : "Snuff"}</i></span></div>`;
+    return `<div class="cf jack ${kind} ${extra}" style="--sc:${SUIT_COLOR[card[1]]}">${corner}<span class="mid">${art(kind === "wild" ? "wild-star" : "snuffer")}<i>${isWild(card) ? "Wild" : "Snuff"}</i></span></div>`;
   }
   return `<div class="cf ${extra}" style="--sc:${SUIT_COLOR[card[1]]}">${corner}<span class="mid">${icon(card[1])}</span></div>`;
 }
@@ -47,8 +54,9 @@ export function cardFace(card, extra = "") {
 // A lantern chip in a team's colour and shape.
 export const chip = (team, extra = "") => `<div class="chip ${TEAM[team].shape} ${extra}" style="--tc:${TEAM[team].color}"></div>`;
 
-// A player's token: their team's shape and colour with their initial on it.
-export const avatar = (team, name, extra = "") =>
+// A player's token: their team's shape and colour with their initial on it, or the computer player's character.
+export const avatar = (team, name, extra = "", cpu = false) => cpu && character(name) ?
+  `<div class="av ${TEAM[team].shape} toon ${extra}" style="--tc:${TEAM[team].color}">${art(character(name))}</div>` :
   `<div class="av ${TEAM[team].shape} ${extra}" style="--tc:${TEAM[team].color};--ti:${TEAM[team].ink}"><span>${esc(String(name || "?").trim().charAt(0).toUpperCase() || "?")}</span></div>`;
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

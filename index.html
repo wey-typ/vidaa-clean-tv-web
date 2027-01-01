@@ -55,6 +55,17 @@
     border: 1px solid var(--edge); display: flex; align-items: center; justify-content: center; }
   .key.focus { background: var(--focus); color: var(--ink); }
   .hint { margin-top: 36px; color: var(--dim); font-size: 26px; }
+  #query:empty::before { content: "Search or type a web address"; opacity: .5; }
+  #link { position: absolute; right: 112px; bottom: 110px; display: flex; align-items: center; gap: 22px; font-size: 26px; text-align: right; color: var(--dim); }
+  #link b { display: block; color: var(--fg); font-size: 40px; font-weight: 600; letter-spacing: 6px; }
+  #link .qr { width: 150px; height: 150px; padding: 9px; border-radius: 18px; background: #fff; }
+  #link.in b { font-size: 30px; letter-spacing: 0; } #link.in .qr { display: none; }
+  body.sub #link { display: none; }
+  #yt { position: absolute; inset: 0; z-index: 20; background: #000; display: none; } #yt.show { display: block; }
+  #yt iframe { width: 1920px; height: 1080px; border: 0; display: block; }
+  #ytnote { position: absolute; left: 60px; top: 50px; z-index: 21; padding: 12px 26px; border-radius: 18px; background: rgba(0,0,0,.75); } #ytnote:empty { display: none; }
+  #pointer { position: fixed; left: 0; top: 0; z-index: 50; width: 52px; height: 52px; margin: -4px 0 0 -6px; pointer-events: none; opacity: 0; transition: transform .07s linear, opacity .3s; }
+  #pointer.on { opacity: 1; }
 </style>
 </head>
 <body>
@@ -67,6 +78,7 @@
 </div>
 <div id="dock"></div>
 <div id="credit"></div>
+<div id="link"></div>
 <div id="mini"></div>
 <section id="airplay" class="overlay"><div class="panel">
   <h1>AirPlay</h1>
@@ -77,13 +89,18 @@
 </div></section>
 <section id="search" class="overlay"><div class="panel">
   <h1>Browser</h1>
-  <div id="query"></div>
+  <div id="query" data-text></div>
   <div id="keyboard"></div>
   <div class="hint">Arrows to move · OK to type · Back to return</div>
 </div></section>
+<section id="yt"><div id="ytbox"></div></section><div id="ytnote"></div>
+<div id="pointer"><svg viewBox="0 0 24 24"><path d="M3 2l17 9.500-7.500 1.800L9 20.500z" fill="#fff" stroke="#111" stroke-width="1.400" stroke-linejoin="round"/></svg></div>
 <script type="module">
-import { TILES, KEYS, keyName, initialState, step, greeting, weatherText, pickPhoto,
-  formatClock, formatDate, weatherFresh } from "./launcher.js?v=20270102b";
+import { TILES, KEYS, keyName, initialState, step, submit, typed, greeting, weatherText, pickPhoto,
+  formatClock, formatDate, weatherFresh } from "./launcher.js?v=20270102f";
+import { createRemote, createPointer } from "./remote.js?v=20270102f";
+import { createPlayer } from "./player.js?v=20270102f";
+import { qrSvg } from "./five/qr.js";
 import { PHOTOS } from "./photos.js";
 
 // Browser spike (2026-12-20): no hand-off to VIDAA's full browser, so use the search screen.
@@ -107,13 +124,25 @@ const ICONS = {
   fog: '<svg viewBox="0 0 48 48" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M8 18h32M5 26h38M10 34h28"/></svg>',
 };
 
-let state = initialState();
+let state = initialState(), remote = null;
 const $ = (id) => document.getElementById(id);
 document.body.classList.toggle("glass", GLASS_BLUR);
 
+const player = createPlayer($("ytbox"), () => { render(); if (remote) remote.changed(); });
+const pointer = createPointer($("pointer"), {
+  onOver: () => remote && remote.changed(),
+  // The tile or key under the arrow lights up, as it does for the TV remote.
+  onHover: (at) => {
+    const t = at.closest("[data-tile]"), k = at.closest("[data-key]"), was = state;
+    if (t) state = { ...state, focus: Number(t.dataset.tile) };
+    if (k) { const [row, col] = k.dataset.key.split(",").map(Number); state = { ...state, row, col }; }
+    if (state.focus !== was.focus || state.row !== was.row || state.col !== was.col) render();
+  },
+});
+
 function render() {
   $("dock").innerHTML = TILES.map((t, i) =>
-    `<div class="tile${state.screen === "home" && i === state.focus ? " focus" : ""}">` +
+    `<div data-tile="${i}" class="tile${state.screen === "home" && i === state.focus ? " focus" : ""}">` +
     `<div class="ic">${ICONS[t.id]}</div><b>${t.label}</b></div>`).join("");
   // More tiles than fit: slide the row so the focused tile (plus room for its zoom) stays on screen.
   const STEP = 330, ROOM = 1920 - 112 - 112 - 300 - 24;
@@ -121,15 +150,21 @@ function render() {
   document.body.classList.toggle("sub", state.screen !== "home");
   $("airplay").classList.toggle("show", state.screen === "airplay");
   $("search").classList.toggle("show", state.screen === "search");
+  $("yt").classList.toggle("show", state.screen === "youtube");
+  $("ytnote").textContent = state.screen === "youtube" ? player.state().note : "";
   $("query").textContent = state.query;
   $("keyboard").innerHTML = KEYS.map((row, r) => `<div class="krow">${row.map((k, c) =>
-    `<div class="key${r === state.row && c === state.col ? " focus" : ""}">${k === "space" ? "Space" :
+    `<div data-key="${r},${c}" class="key${r === state.row && c === state.col ? " focus" : ""}">${k === "space" ? "Space" :
       k === "del" ? "Delete" : k === "clear" ? "Clear" : k === "search" ? "Search" : k}</div>`).join("")}</div>`).join("");
 }
 
 function perform(action) {
   if (!action) return;
-  if (action.type === "navigate") { location.href = action.url; return; }
+  if (action.type === "navigate") {
+    if (action.away && remote) { remote.leaving(new URL(action.url).hostname); setTimeout(() => { location.href = action.url; }, 250); } else location.href = action.url;
+    return;
+  }
+  if (action.type === "youtube") { state = { ...state, screen: "youtube" }; pointer.hide(); player.open(action.item); render(); return; }
   if (action.type === "openBrowser") {
     if (BROWSER_HANDOFF) { BROWSER_HANDOFF("https://www.google.com/"); return; }
     state = { ...state, screen: "search", row: 0, col: 0, query: "" };
@@ -138,10 +173,41 @@ function perform(action) {
 }
 
 function press(key) {
-  const r = step(state, key);
-  state = r.state;
-  render();
-  perform(r.action);
+  if (state.screen === "youtube") {
+    if (key === "back") { player.stop(); state = { ...initialState(), focus: state.focus }; render(); } else player.act({ ok: "toggle", left: "back10", right: "fwd10", up: "louder", down: "quieter" }[key]);
+  } else {
+    const r = step(state, key);
+    state = r.state;
+    render();
+    perform(r.action);
+  }
+  if (remote) remote.changed();
+}
+
+// The arrow's tap, or a real mouse.
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tile]"), k = e.target.closest("[data-key]");
+  if (t) state = { ...state, focus: Number(t.dataset.tile) };
+  if (k) { const [row, col] = k.dataset.key.split(",").map(Number); state = { ...state, row, col }; }
+  if (t || k) press("ok");
+});
+
+// Messages from the host's phone (games/pad.js sends them).
+function act(m) {
+  if (m.a === "move") { if (state.screen !== "youtube") pointer.move(m.x, m.y); }
+  else if (m.a === "tap") { if (state.screen === "youtube") player.act("toggle"); else pointer.tap(); }
+  else if (m.a === "back") { if (state.screen !== "home") press("back"); }
+  else if (m.a === "text") { state = typed(state, m.v); render(); }
+  else if (m.a === "enter") { state = typed(state, m.v); render(); perform(submit(state).action); remote.changed(); }
+  else if (m.a === "yt") { if (state.screen === "youtube") player.act(m.op); }
+  else if (m.a === "play") { const r = submit({ ...state, query: String(m.v || "") }); if (r.action && r.action.type === "youtube") { perform(r.action); remote.changed(); } }
+  else if (m.a === "go") {
+    const i = TILES.findIndex((t) => t.id === m.to);
+    if (m.to !== "home" && i < 0) return;
+    if (state.screen === "youtube") player.stop();
+    state = { ...initialState(), focus: Math.max(0, i) };
+    if (i >= 0) press("ok"); else { render(); remote.changed(); }
+  }
 }
 
 document.addEventListener("keydown", (e) => {
@@ -205,6 +271,15 @@ function tick() {
 
 tick(); setInterval(tick, 10000);
 render();
+remote = createRemote({
+  onAct: act,
+  info: () => ({ screen: state.screen, text: pointer.overText(), query: state.query, yt: player.state() }),
+  onPeople: (people, code, url) => {
+    const h = people.find((p) => p.host) || people[0], box = $("link"), line = document.createElement("div"), b = document.createElement("b");
+    box.className = h ? "in" : ""; b.textContent = h ? h.name : code; line.append(h ? "PKJ Remote" : "Scan for PKJ Remote", b); box.replaceChildren(line);
+    if (!h) { const q = document.createElement("div"); q.className = "qr"; q.innerHTML = qrSvg(url, 132); box.append(q); }
+  },
+});
 showPhoto(); setInterval(showPhoto, 60000);
 loadWeather(); setInterval(loadWeather, 30 * 60000);
 

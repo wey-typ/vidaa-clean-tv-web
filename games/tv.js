@@ -1,9 +1,9 @@
 // The Games app on the TV: the village menu, the one relay connection, and the frame the open game runs in.
 import { connect, randomCode } from "../five/net.js?v=20270102";
 import { qrSvg } from "../five/qr.js";
-import { GAMES, gameById } from "./catalog.js?v=20270102";
-import { createSession } from "./session.js?v=20270102";
-import { createPort } from "./bridge.js?v=20270102";
+import { GAMES, gameById } from "./catalog.js?v=20270102e";
+import { createSession } from "./session.js?v=20270102f";
+import { createPort } from "./bridge.js?v=20270102e";
 
 const $ = (id) => document.getElementById(id);
 const KEYS = { 37: "left", 38: "up", 39: "right", 40: "down", 13: "ok", 32: "ok", 8: "back", 27: "back", 461: "back", 10009: "back" };
@@ -74,7 +74,7 @@ function render() {
   if (s.game) $("loading").textContent = "Opening " + gameById(s.game).name + "…";
   $("note").textContent = s.game ? "" : s.note;
   $("names").className = here.length > 7 ? "many" : "";
-  $("names").replaceChildren(...here.map((p) => { const d = el("div", undefined, "wood"), i = el("i", p.name[0].toUpperCase()); i.style.background = COLORS[s.phones.indexOf(s.phones.find((x) => x.id === p.id)) % COLORS.length]; d.append(i, p.name); return d; }));
+  $("names").replaceChildren(...here.map((p) => { const d = el("div", undefined, "wood"), i = el("i", p.name[0].toUpperCase()); i.style.background = COLORS[s.phones.indexOf(s.phones.find((x) => x.id === p.id)) % COLORS.length]; d.append(i, p.name); if (p.id === s.host) d.append(el("em", "Host")); return d; }));
   if (drawnCode !== code) { drawnCode = code; $("qr").innerHTML = qrSvg(joinUrl(), 336); $("code").textContent = $("code2").textContent = code; $("addr").textContent = location.host + location.pathname.replace(/tv\.html$/, "").replace(/\/$/, ""); }
   $("ask").classList.toggle("on", asking >= 0);
   if (asking >= 0) { $("askp").textContent = gameById(s.game).keeps === "scores" ? "This round will be lost. Total scores stay." : "The game is saved."; $("ask").querySelectorAll("span").forEach((x, i) => x.classList.toggle("on", i === asking)); }

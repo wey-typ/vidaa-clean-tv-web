@@ -3,10 +3,10 @@
 // every phone draws the board and players tap squares directly.
 import { connect, randomId, randomCode } from "./net.js?v=20270102";
 import { hub } from "../games/bridge.js?v=20270102";
-import { createHost, LEVELS, SETTING_CHOICES } from "./host.js?v=20270102c";
+import { createHost, LEVELS, SETTING_CHOICES } from "./host.js?v=20270102e";
 import { qrSvg } from "./qr.js";
-import { createBoard } from "./phoneboard.js";
-import { TEAM, cardFace, cardWords, avatar, icon, esc, isWild, isSnuff } from "./look.js";
+import { createBoard } from "./phoneboard.js?v=20270102e";
+import { TEAM, cardFace, cardWords, avatar, art, LANTERNS, icon, esc, isWild, isSnuff } from "./look.js?v=20270102e";
 import { play, unlock, setSound, setMusic } from "./sound.js";
 import { createPhoneMusic } from "../ytmusic/phone.js?v=20261227c";
 
@@ -32,10 +32,14 @@ let screenless = false;           // the last state said there is no TV: draw th
 const hosting = params.get("host") === "1";
 let host = null, hostCode = null, hostConn = "connecting", refusals = 0;
 
-for (const el of document.querySelectorAll(".lamp")) el.innerHTML = icon("lantern");
+for (const el of document.querySelectorAll(".lamp")) el.innerHTML = art("lantern-gold");
 $("code").value = (params.get("c") || store.get("code") || "").toUpperCase().slice(0, 4);
 $("name").value = store.get("name") || "";
 const where = () => (screenless ? "the host" : "the TV");
+// Inside the Games app one phone is the host: only it starts games, changes settings and works the TV's menus.
+const boss = () => !games || !games.host || games.host.me;
+const starter = () => (games && games.host && games.host.name) || where();
+if (games) games.onHost = () => { if (st) onState(st); };
 
 function show(name) {
   for (const s of ["join", "lobby", "hostlobby", "game"]) $(s).classList.toggle("on", s === name);
@@ -214,7 +218,7 @@ function render() {
   // Status: whose turn, and the team's lanterns.
   const myTeam = me.team;
   const lit = pub.lines.filter((l) => l.team === myTeam).length;
-  const lamps = Array.from({ length: pub.need }, (_, k) => icon("lantern", k < lit ? "lit" : "")).join("");
+  const lamps = Array.from({ length: pub.need }, (_, k) => art(k < lit ? "lantern-gold" : "lantern-gold-unlit")).join("");
   let big, small;
   if (pub.over) {
     big = pub.over.draw ? "A draw" : pub.over.winner === myTeam ? "Your side wins!" : TEAM[pub.over.winner].name + " wins";
@@ -229,15 +233,15 @@ function render() {
   const who = pub.over ? null : turn;
   $("status").className = mine && !pub.over ? "mine" : "";
   $("status").style.setProperty("--tc", TEAM[myTeam].color); $("status").style.setProperty("--ti", TEAM[myTeam].ink);
-  $("status").innerHTML = (who ? avatar(who.team, who.name) : avatar(pub.over.draw ? myTeam : pub.over.winner, "★")) +
+  $("status").innerHTML = (who ? avatar(who.team, who.name, "", who.kind === "cpu") : `<div class="av face">${art(pub.over.draw ? "lantern-gold" : LANTERNS[pub.over.winner])}</div>`) +
     `<div><div class="big">${big}</div><div class="small">${small}</div></div>` +
     `<div id="lamps" aria-label="${TEAM[myTeam].name}: ${lit} of ${pub.need} lines">${lamps}</div>`;
 
   // Over
   if (pub.over) {
     $("over").innerHTML = pub.over.draw ? "<h1>Nobody could move</h1>" :
-      `${avatar(pub.over.winner, TEAM[pub.over.winner].name)}<h1>${pub.over.winner === myTeam ? "Your side lit the lanterns!" : TEAM[pub.over.winner].name + " lit the lanterns"}</h1>` +
-      `<p class="dim">${host ? "" : cap(where()) + " can start another game."}</p>`;
+      `${art("trophy", "cup")}<h1>${pub.over.winner === myTeam ? "Your side lit the lanterns!" : TEAM[pub.over.winner].name + " lit the lanterns"}</h1>` +
+      `<p class="dim">${host ? "" : games && boss() ? "Use the pad to choose what's next." : cap(starter()) + " can start another game."}</p>`;
   } else $("over").innerHTML = "";
 
   const aiming = !!(mine && me.aiming && pub.aim);
@@ -253,7 +257,7 @@ function render() {
   }
 
   // TV games: hand and controller share one screen. The controller places cards, and drives the TV's menus.
-  const remote = st.remote && !screenless;
+  const remote = st.remote && !screenless && boss();
   setPad(screenless ? "off" : aiming ? "aim" : remote && st.tvMenu ? "remote" : pub.over ? "off" : remote ? "menu" : "dim");
   $("handwrap").style.display = pub.over ? "none" : "";
   // Manual draw: the Draw button is always there in these games, enabled only while you may draw.
@@ -318,7 +322,7 @@ function onSquare(cell) {
 // Who is playing, in turn order, for phones-only games (there's no TV to show it).
 function drawStrip(pub) {
   $("pstrip").innerHTML = pub.seats.map((p, i) =>
-    `<div class="p${i === pub.turn && !pub.over ? " now" : ""}">${avatar(p.team, p.name)}${esc(p.name)}</div>`).join("");
+    `<div class="p${i === pub.turn && !pub.over ? " now" : ""}">${avatar(p.team, p.name, "", p.kind === "cpu")}${esc(p.name)}</div>`).join("");
 }
 
 // With no TV, each phone plays the board sounds itself.
@@ -373,9 +377,10 @@ function renderLobby() {
     $("lobbytitle").textContent = "You're watching";
     $("lobbytext").textContent = cap(where()) + " took you out of this game. Tap below to join again.";
   } else if (st.seated) {
-    $("lobbytitle").textContent = "You're in";
-    $("lobbytext").textContent = st.remote && !screenless ? "Use the pad below like the TV remote: add players, change settings and start the game." :
-      "Waiting for " + where() + " to start the game.";
+    const me = l.seats.find((s) => s.me), n = l.seats.length;
+    $("lobbytitle").textContent = n > 3 && TEAM[me.team] ? "You're on " + TEAM[me.team].name : "You're in";
+    $("lobbytext").textContent = !(st.remote && !screenless && boss()) ? "Waiting for " + starter() + " to start the game." : st.tvMenu ? "A menu is open on the TV. Use the pad." :
+      n < 2 ? "Add a computer player, or wait for another phone." : n <= 3 ? n + " players, everyone for themselves" : n + " players, " + l.sides + " teams";
   } else if (satOut) {
     $("lobbytitle").textContent = "You're sitting out";
     $("lobbytext").textContent = "Tap below to join again.";
@@ -385,9 +390,21 @@ function renderLobby() {
   }
   $("sitbtn").style.display = st.screen === "lobby" && !st.seated && (st.kicked || satOut) ? "" : "none";
   $("quitbtn").style.display = st.screen === "lobby" && st.seated ? "" : "none";
-  setPad(st.screen === "lobby" && st.seated && st.remote && !screenless ? "remote" : st.screen !== "lobby" && st.seated && st.me && st.remote && st.tvMenu && !screenless ? "remote" : "off");
-  const solo = l.seats.length <= 3;
-  $("lobbylist").innerHTML = l.seats.map((s) => `<div class="row${s.me ? " me" : ""}">${avatar(s.team < 3 ? s.team : 0, s.name)}<span>${esc(s.name)}${s.me ? " (you)" : ""}</span>` +
+  const mayRun = st.remote && !screenless && boss() && (games || st.seated);
+  setPad(mayRun && st.tvMenu && (games || st.screen === "lobby" || st.me) ? "remote" : "off");
+  const solo = l.seats.length <= 3, mine = l.seats.find((s) => s.me);
+  const big = mine && !solo ? LANTERNS[mine.team] || LANTERNS[0] : "lantern-gold";
+  if ($("lobbylamp").dataset.a !== big) { $("lobbylamp").innerHTML = art(big); $("lobbylamp").dataset.a = big; }
+  const canRun = st.screen === "lobby" && mayRun && !st.tvMenu;
+  const ownTeam = !canRun && games && st.screen === "lobby" && st.seated && !boss() && !solo; // everyone may change their own team
+  $("lobbyacts").style.display = canRun || ownTeam ? "" : "none";
+  for (const b of $("lobbyacts").querySelectorAll("[data-act]")) {
+    const a = b.dataset.act;
+    b.style.display = (ownTeam && a !== "team") || (a === "team" && !mine) || ((a === "team" || a === "auto" || a === "sides") && solo) ? "none" : "";
+    b.disabled = a === "start" ? l.seats.length < 2 : a === "cpu" ? l.seats.length >= 12 : a === "uncpu" ? !l.seats.some((s) => s.kind === "cpu") : false;
+    if (a === "sides") b.textContent = "Teams: " + l.sides;
+  }
+  $("lobbylist").innerHTML = l.seats.map((s) => `<div class="row${s.me ? " me" : ""}">${avatar(s.team < 3 ? s.team : 0, s.name, "", s.kind === "cpu")}<span>${esc(s.name)}${s.me ? " (you)" : ""}</span>` +
     `<span class="tag">${s.kind === "cpu" ? "Computer" : s.away ? "Away" : solo ? "" : TEAM[s.team] ? TEAM[s.team].name : ""}</span></div>`).join("");
 }
 
@@ -416,7 +433,7 @@ function renderHostLobby() {
     const team = !solo && x.team < 3 ? `<button class="pill team" style="--tc:${TEAM[x.team].color};--ti:${TEAM[x.team].ink}" data-team="${x.id}">${TEAM[x.team].name}</button>` : "";
     const level = x.kind === "cpu" ? `<button class="pill" data-level="${x.id}">${cap(x.level)}</button>` : "";
     const remove = x.id === id ? "" : `<button class="x" data-remove="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button>`;
-    return `<div class="row${x.id === id ? " me" : ""}">${avatar(x.team < 3 ? x.team : 0, x.name)}<span class="nm">${esc(x.name)}${x.id === id ? " (you)" : x.away ? " (away)" : ""}</span>${level}${team}${remove}</div>`;
+    return `<div class="row${x.id === id ? " me" : ""}">${avatar(x.team < 3 ? x.team : 0, x.name, "", x.kind === "cpu")}<span class="nm">${esc(x.name)}${x.id === id ? " (you)" : x.away ? " (away)" : ""}</span>${level}${team}${remove}</div>`;
   }).join("");
   $("hauto").style.display = $("hsides").style.display = n > 3 ? "" : "none";
   $("hsides").textContent = "Sides: " + s.sides;
@@ -477,6 +494,7 @@ $("backbtn").addEventListener("click", () => {
 });
 for (const b of [$("drawbtn"), $("drawpad")]) b.addEventListener("click", () => { play("pick"); if (navigator.vibrate) navigator.vibrate(20); send({ t: "draw" }); });
 $("passbtn").addEventListener("click", () => { if (!st) return; play("click"); send({ t: "pass", n: st.pub.n }); });
+$("lobbyacts").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) { play(b.dataset.act === "start" ? "select" : "click"); send({ t: "lobby", act: b.dataset.act }); } });
 $("quitbtn").addEventListener("click", () => { play("back"); send({ t: "quit" }); if (games) { satOut = true; return; } if (conn) conn.close(); conn = null; joinedOnce = false; show("join"); });
 $("sitbtn").addEventListener("click", () => { play("click"); satOut = false; send({ t: "sit", name: store.get("name") }); });
 

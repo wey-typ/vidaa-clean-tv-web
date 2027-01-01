@@ -87,13 +87,14 @@ body #ytmp-btn{right:auto;left:50%;margin-left:-20px}body.arranging #ytmp-btn{di
 #pad.editing #home{pointer-events:auto;opacity:1;background:rgba(255,255,255,.06)}
 #pad.editing .k.sel,#pad.editing #home.sel{outline:4px solid #fff}
 #pad.editing #look{display:flex}
+body.guest #arenas,body.guest #menu h2,body.guest #menu .row,body.guest #menu .bar,body.guest #newm,body.guest #stop,body:not(.guest) #hostline{display:none!important}#hostline{text-align:center;font-size:20px;font-weight:700;margin:22px 0}
 </style></head><body>
 <div id="join" class="s on"><h1>Unfindable</h1><p>Your phone is the controller. Keep your eyes on the TV.</p>
 <input id="name" maxlength="10" placeholder="Your name" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your name"> <input id="code" maxlength="4" autocapitalize="characters" placeholder="4-letter code" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="4-letter code from the TV"><p id="err" role="alert"></p><button id="go">Join the game</button></div>
 <div id="wait" class="s"><h2 id="wt"></h2><p id="wp"></p></div>
 <div id="menu" class="s">
   <div class="you" id="you"><span class="big" id="yn"></span><span id="ping"></span></div>
-  <div id="res"></div>
+  <div id="res"></div><p id="hostline"></p>
   <h2>Pick the arena</h2><div id="arenas"></div>
   <h2>Match</h2>
   <div class="row"><span>Points to win</span><span><button id="tm" aria-label="Fewer points">−</button><span id="tv" class="big">10</span><button id="tp" aria-label="More points">+</button></span></div>
@@ -116,4 +117,4 @@ body #ytmp-btn{right:auto;left:50%;margin-left:-20px}body.arranging #ytmp-btn{di
   <div id="edit"><span id="ehint">Drag the buttons and the stick to where your thumbs rest. Tap one to change its size.</span>
     <div><button id="esm">Smaller</button><button id="ebg">Bigger</button><button id="erst">Reset</button><button id="edone">Done</button></div></div>
 </div>
-<script src="vendor/nosleep.js"></script><script src="sim.js?v=2"></script><script src="relay.js?v=4"></script><script src="pad.js?v=10"></script></body></html>
+<script src="vendor/nosleep.js"></script><script src="sim.js?v=2"></script><script src="relay.js?v=4"></script><script src="pad.js?v=11"></script></body></html>

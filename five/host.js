@@ -31,6 +31,7 @@ export function createHost(opts) {
   const aimShow = opts.aimShow ?? 900;
   const saved = opts.saved || {};
   const screenless = !!opts.screenless;  // phones-only game: every phone shows the board itself
+  const anyPhone = !!opts.anyPhone;        // Games app: only its host's phone gets this far, and it may run things without a seat
   const onKey = opts.onKey || null;        // a phone used as a remote: its key presses go to the TV's menus
   let tvMenu = null;                       // which TV menu is open, so phones know their pad drives it
 
@@ -293,9 +294,11 @@ export function createHost(opts) {
     if (d.t === "quit" && screen === "lobby") { removeSeat(id); return; }
     // A seated phone used as a remote for the TV's lobby, settings and menus.
     if (d.t === "key") {
-      if (onKey && KEY_NAMES.includes(d.k) && (seats.some((s) => s.id === id) || seatIndex(id) >= 0)) onKey(d.k);
+      if (onKey && KEY_NAMES.includes(d.k) && (anyPhone || seats.some((s) => s.id === id) || seatIndex(id) >= 0)) onKey(d.k);
       return;
     }
+    // The lobby's buttons on a seated phone, when a TV runs the game.
+    if (d.t === "lobby") { if (onKey && screen === "lobby" && (anyPhone || seats.some((s) => s.id === id))) lobbyAct(id, d.act); return; }
     if (!game || game.over) return;
     const i = seatIndex(id);
     // Manual draw: allowed out of turn, until a later player draws.
@@ -328,7 +331,16 @@ export function createHost(opts) {
     }
   }
 
-  // ---- lobby actions (TV remote) ----
+  // ---- lobby actions (TV remote, and phones) ----
+  function lobbyAct(id, act) {
+    if (act === "team" && seats.length > 3) cycleTeam(id, 1);
+    else if (act === "cpu") addCpu();
+    else if (act === "uncpu") { const c = seats.filter((s) => s.kind === "cpu").pop(); if (c) removeSeat(c.id); }
+    else if (act === "auto") autoTeams();
+    else if (act === "sides") setTeams(sides() === 2 ? 3 : 2);
+    else if (act === "settings" && opts.onSettings) opts.onSettings();
+    else if (act === "start") start();
+  }
   function addCpu() {
     if (seats.length >= MAX_SEATS) return false;
     const used = new Set(seats.map((s) => s.name));

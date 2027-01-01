@@ -11,7 +11,7 @@ export function hub(w = window) {
   } catch (e) { return null; } // framed by a page from another address
 }
 
-// Outer page. opts: { me: {id, name} (phones), room: {code, url, here: [phone ids]} (TV), onBack(), send(obj) -> bool, isOpen(), buffered(), onAttach(), onExit(), onPlaying(bool), error(text) }
+// Outer page. opts: { me: {id, name}, host (phones), room: {code, url, here: [phone ids]} (TV), onBack(), send(obj) -> bool, isOpen(), buffered(), onAttach(), onExit(), onPlaying(bool), error(text) }
 export function createPort(opts) {
   let game = null, live = true, started = false, waiting = [];
   const link = {
@@ -25,8 +25,11 @@ export function createPort(opts) {
     buffered: () => (live ? opts.buffered() : 0),
     wake() {}, close() {}, // the Games app looks after the connection
   };
-  return {
+  const port = {
     me: opts.me,
+    // Phones: who runs the game. The game sets onHost to hear when it changes; the TV drops host-only messages from others.
+    host: opts.host || null, onHost: null, // {me: bool, name, on}
+    setHost(h) { const was = JSON.stringify(port.host); port.host = h; if (live && was !== JSON.stringify(h) && port.onHost) port.onHost(h); },
     // handlers: { onReady(), onMessage(relayMessage), onClose(), onMusic(playing, on) }
     attach(handlers) {
       game = handlers;
@@ -51,4 +54,5 @@ export function createPort(opts) {
     up() { if (live && started && game.onReady) game.onReady(); },
     end() { live = false; waiting = []; },
   };
+  return port;
 }

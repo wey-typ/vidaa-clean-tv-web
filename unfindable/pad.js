@@ -220,7 +220,11 @@
   // ---------- screens ----------
   function screen(id) { ['join', 'wait', 'menu', 'pad'].forEach(function (k) { $(k).classList.toggle('on', k === id); }); if (id !== 'pad') { letGo(); $('sheet').classList.remove('on'); } }
   function wait(t, p) { $('wt').textContent = t; $('wp').textContent = p; screen('wait'); }
+  // Inside the Games app one phone is the host: only it picks the arena, changes settings, starts and stops rounds.
+  function hostCheck() { const h = games && games.host, guest = !!(h && !h.me); document.body.classList.toggle('guest', guest); if (guest) $('hostline').textContent = (h.name || 'The host') + ' picks the arena and starts the round.'; }
+  if (games) games.onHost = hostCheck;
   function show() {
+    hostCheck();
     if (editing) return screen('pad');
     if (moved) return wait('Opened in another tab', 'Close this one, or reload to play here.');
     if (!joined) return screen('join');

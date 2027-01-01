@@ -1,3 +1,5 @@
+import { parseLink } from "./ytmusic/link.js?v=2";
+
 export const TILES = [
   { id: "airplay", label: "AirPlay" },
   { id: "browser", label: "Browser" },
@@ -34,6 +36,16 @@ export function searchUrl(q) {
   return "https://www.google.com/search?q=" + encodeURIComponent(t);
 }
 
+// What the Browser screen does with what was typed: YouTube links play in PKJ's own player, the rest leaves PKJ.
+export function submit(s) {
+  const q = s.query.trim();
+  if (!q) return { state: s, action: null };
+  const item = /youtu/i.test(q) ? parseLink(q) : null;
+  return { state: s, action: item ? { type: "youtube", item } : { type: "navigate", url: searchUrl(q), away: true } };
+}
+
+export const typed = (s, text) => (s.screen === "search" ? { ...s, query: String(text ?? "").replace(/[\u0000-\u001f]/g, "").slice(0, 500) } : s);
+
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 function home(s, key) {
@@ -61,9 +73,7 @@ function search(s, key) {
   if (k === "space") return { state: { ...s, query: s.query + " " }, action: null };
   if (k === "del") return { state: { ...s, query: s.query.slice(0, -1) }, action: null };
   if (k === "clear") return { state: { ...s, query: "" }, action: null };
-  if (k === "search") {
-    return { state: s, action: s.query.trim() ? { type: "navigate", url: searchUrl(s.query) } : null };
-  }
+  if (k === "search") return submit(s);
   return { state: { ...s, query: s.query + k }, action: null };
 }
 
