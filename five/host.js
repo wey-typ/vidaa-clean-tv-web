@@ -44,6 +44,11 @@ export function createHost(opts) {
   let aim = null;                          // {card, cell, targets, spots, cpu}
   let cursorHome = 44;
   const online = new Set();
+  // Inside the Games app people come and go between games, so the lobby must not fill up with those who have left.
+  // here: the phones connected as we open (others lose their saved lobby seat); lobbyAway: ms an absent phone keeps its seat.
+  const lobbyAway = opts.lobbyAway || 0, awaySince = new Map();
+  let sweepTimer = null;
+  if (screen === "lobby" && opts.here && opts.here.length) seats = seats.filter((s) => s.kind !== "phone" || opts.here.includes(s.id));
   let message = null;
   let timers = { cpu: null, away: null, clock: null };
   let turnKey = null, awayPrompt = false, deadline = null, deadlineN = null, oneTurn = false;
@@ -109,7 +114,20 @@ export function createHost(opts) {
     for (const id of online) send(id, stateFor(id));
   }
 
+  function sweepLobby() {
+    if (sweepTimer) { cancel(sweepTimer); sweepTimer = null; }
+    if (!lobbyAway) return;
+    const away = screen === "lobby" ? seats.filter(isAway) : [];
+    for (const id of [...awaySince.keys()]) if (!away.some((s) => s.id === id)) awaySince.delete(id);
+    for (const s of away) if (!awaySince.has(s.id)) awaySince.set(s.id, now());
+    const gone = away.filter((s) => now() - awaySince.get(s.id) >= lobbyAway);
+    if (gone.length) seats = seats.filter((s) => !gone.includes(s));
+    const left = away.filter((s) => !gone.includes(s)).map((s) => awaySince.get(s.id) + lobbyAway - now());
+    if (left.length) sweepTimer = schedule(() => { sweepTimer = null; changed(); }, Math.min(...left));
+  }
+
   function changed() {
+    sweepLobby();
     settleDraws();
     save({ seats, settings, teamsPref, game, standIn: [...standIn], kicked: [...kicked] });
     scheduleTurn();

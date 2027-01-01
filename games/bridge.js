@@ -11,7 +11,7 @@ export function hub(w = window) {
   } catch (e) { return null; } // framed by a page from another address
 }
 
-// Outer page. opts: { me: {id, name} (phones), room: {code, url} (TV), onBack(), send(obj) -> bool, isOpen(), buffered(), onAttach(), onExit(), onPlaying(bool), error(text) }
+// Outer page. opts: { me: {id, name} (phones), room: {code, url, here: [phone ids]} (TV), onBack(), send(obj) -> bool, isOpen(), buffered(), onAttach(), onExit(), onPlaying(bool), error(text) }
 export function createPort(opts) {
   let game = null, live = true, started = false, waiting = [];
   const link = {

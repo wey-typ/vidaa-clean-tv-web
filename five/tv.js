@@ -1,7 +1,7 @@
 // Five Alight — TV page. The TV runs the game (host.js); this file draws it and handles the remote.
 import { layoutOf } from "./board.js";
 import { CORNERS } from "./rules.js";
-import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
+import { createHost, LEVELS, SETTING_CHOICES } from "./host.js?v=20270102c";
 import { connect, randomCode } from "./net.js?v=20270102";
 import { hub } from "../games/bridge.js?v=20270102";
 import { qrSvg } from "./qr.js";
@@ -51,6 +51,7 @@ const host = createHost({
   save: (s) => { if (!demo) store.set("save", s); },
   onChange: queueRender,
   saved,
+  here: games ? games.room.here : null, lobbyAway: games ? 30000 : 0,
   cpuDelay: demo ? 0 : 1500, aimShow: demo ? 0 : 900,
   // A seated phone can work the lobby, settings and menus like the remote.
   onKey: (k) => { unlock(); press(k, true); },

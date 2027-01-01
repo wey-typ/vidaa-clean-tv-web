@@ -3,7 +3,7 @@
 // every phone draws the board and players tap squares directly.
 import { connect, randomId, randomCode } from "./net.js?v=20270102";
 import { hub } from "../games/bridge.js?v=20270102";
-import { createHost, LEVELS, SETTING_CHOICES } from "./host.js";
+import { createHost, LEVELS, SETTING_CHOICES } from "./host.js?v=20270102c";
 import { qrSvg } from "./qr.js";
 import { createBoard } from "./phoneboard.js";
 import { TEAM, cardFace, cardWords, avatar, icon, esc, isWild, isSnuff } from "./look.js";

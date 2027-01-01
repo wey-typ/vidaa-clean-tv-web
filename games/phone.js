@@ -1,6 +1,5 @@
 // The Games app on a phone: join once, pick a game, and hold whichever controller goes with the game on the TV.
 import { connect, randomId } from "../five/net.js?v=20270102";
-import { createPhoneMusic } from "../ytmusic/phone.js?v=20261227c";
 import { GAMES, gameById } from "./catalog.js?v=20270102";
 import { createPort } from "./bridge.js?v=20270102";
 
@@ -12,7 +11,7 @@ const store = {
 };
 let id = store.get("id");
 if (!id) { id = randomId(); store.set("id", id); }
-let conn = null, online = false, everIn = false, lostAt = 0, name = "", st = null, music = null;
+let conn = null, online = false, everIn = false, lostAt = 0, name = "", st = null;
 let frame = null, port = null, attached = false, dropped = false, lock = null;
 
 const sendHub = (h) => !!conn && conn.send({ data: { hub: h } });
@@ -46,14 +45,13 @@ function onState(s) {
   if (!s.game || !s.loaded) closeFrame();
   else if (!port || port.n !== s.n) openFrame(gameById(s.game), s.n);
   else if (dropped && attached) { dropped = false; sendHub({ t: "ready", n: s.n }); port.up(); } // same game, new connection
-  if (!s.playing) $("ask").classList.remove("on");
   render();
 }
 
+// Always asks, in the lobby too: one stray tap must not take everybody out.
 function leaveGame() {
   if (!st || !st.game) return;
-  if (!st.playing) { sendHub({ t: "menu", n: st.n }); return; }
-  $("askp").textContent = gameById(st.game).keeps === "scores" ? "This round will be lost. Total scores stay." : "This game is saved, so you can come back to it.";
+  if (!st.loaded) { sendHub({ t: "menu", n: st.n }); return; } // still opening: nothing to lose
   $("ask").classList.add("on");
 }
 $("back").onclick = leaveGame;
@@ -71,6 +69,8 @@ function render() {
   document.body.dataset.v = !everIn || !st ? "join" : !st.game ? "menu" : st.loaded ? "game" : "load";
   $("who").textContent = name;
   $("note").textContent = (st && !st.game && st.note) || "";
+  if (st && st.game) $("askp").textContent = !st.playing ? "Everyone goes back to the Games menu."
+    : gameById(st.game).keeps === "scores" ? "This round will be lost. Total scores stay." : "This game is saved, so you can come back to it.";
   if (st && st.game) $("loading").textContent = "Opening " + gameById(st.game).name + " on the TV…";
 }
 function offline(text) { $("off").textContent = text || ""; $("off").classList.toggle("on", !!text); }
@@ -107,9 +107,6 @@ function join(code) {
       if (d.hub && d.hub.t === "state") {
         if (!everIn) { everIn = true; $("err").textContent = ""; store.set("code", code); try { sessionStorage.setItem("games.in", code); } catch (e) { /* storage off */ } }
         onState(d.hub);
-      } else if (d.m) {
-        if (!music) { music = createPhoneMusic({ send: (x) => conn && conn.send({ data: { m: x } }) }); $("bar").insertBefore(document.getElementById("ytmp-btn"), $("back")); }
-        music.onState(d.m.st);
       } else if (port && d.n === port.n) port.deliver({ type: "msg", from: "tv", data: d.d });
     },
     onRefused: (c) => {
