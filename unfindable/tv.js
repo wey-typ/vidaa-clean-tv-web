@@ -26,7 +26,7 @@
   // ---------- match state ----------
   const players = G.COLORS.map(function () { return null; });
   const onWhite = function (i) { return G.LIGHT[i] ? INK : G.COLORS[i]; };
-  const set = { arena: 'random', target: 10, expert: false, bots: 0, botLevel: 'easy' };
+  const set = { arena: 'random', target: 10, expert: false, same: false, bots: 0, botLevel: 'easy' };
   let bots = [], aloneT = 0, phase = 'lobby', phaseT = 0, sim = null, champion = -1, lastDelta = {}, lastArena = '', lastHow = null, joinUrl = '', code = '', online = false, replaced = false, fx = [], shake = 0;
 
   function list() { return players.filter(Boolean); }
@@ -68,7 +68,7 @@
     let id = set.arena;
     if (id === 'random') { do { id = G.ARENAS[Math.floor(Math.random() * G.ARENAS.length)].id; } while (id === lastArena); }
     lastArena = id;
-    sim = new G.Sim({ arena: id, players: ready.map(function (p) { return p.slot; }), expert: set.expert });
+    sim = new G.Sim({ arena: id, players: ready.map(function (p) { return p.slot; }), expert: set.expert, same: set.same });
     bots = ready.filter(function (p) { return p.bot; }).map(function (p) { return new window.Bots.Bot(sim, p.slot, set.botLevel); });
     aloneT = 0;
     fx = []; champion = -1; lastDelta = {}; bgFor = null; shake = 0;
@@ -149,6 +149,7 @@
       if (d.arena === 'random' || G.BY_ID[d.arena]) set.arena = d.arena;
       if (d.target) set.target = Math.max(1, Math.min(99, Math.round(+d.target) || 10));
       if (typeof d.expert === 'boolean') set.expert = d.expert;
+      if (typeof d.same === 'boolean') set.same = d.same;
       if (d.bots !== undefined) set.bots = Math.max(0, Math.min(9, Math.round(+d.bots) || 0));
       if (d.botLevel === 'easy' || d.botLevel === 'hard') set.botLevel = d.botLevel;
       seatBots(); push();
@@ -354,7 +355,7 @@
   }
   function iconAt(name, x, y, size) { const p = size * 0.62; stamp('i' + name + size.toFixed(2), x, y, -p, -p, 2 * p, 2 * p, function (g) { A.icon(g, name, 0, 0, size); }); }
   const byY = function (p, q) { return p.y - q.y || p.id - q.id; };
-  function kindOf(e) { return sim.a.bare || (e.slot < 0 && sim.lit(e)) ? 'bot' : 'suit'; }
+  function kindOf(e) { return sim.a.bare || (e.slot < 0 && sim.lit(e)) ? (sim.same ? 'bot' : 'tin') : 'suit'; }
   function put(e, kind, col, x, y, rot, sy, alpha) {
     const k = 1.42 * sim.a.s, dir = ((Math.round(e.dir / (Math.PI / 4)) % 8) + 8) % 8;
     const frame = e.moving ? Math.floor(e.walked / 13) % 4 : 0;
@@ -369,7 +370,7 @@
     const x = e.x + e.kx * ease, y = e.y + e.ky * ease, off = sim.a.id === 'arena' && !(x > 165 && x < 1435 && y > 145 && y < 716);
     if (!me && !sim.expert && e.deadT > 7) return;
     const alpha = off && u === 1 ? Math.max(0, 1 - (e.deadT - 0.35) * 2) : !me && !sim.expert && e.deadT > 6 ? 7 - e.deadT : 1;
-    const kind = sim.expert ? (sim.a.bare ? 'bot' : 'suit') : me ? 'me' : 'bot', col = kind === 'me' ? G.COLORS[e.slot] : sim.color;
+    const kind = sim.expert ? (sim.a.bare ? 'bot' : 'suit') : me ? 'me' : 'bot', col = kind === 'me' ? G.COLORS[e.slot] : e.col || sim.color;
     if (e.how === 'press') return put(e, kind, col, x, y, 0, 0.28, alpha);
     put(e, kind, col, x, y - hop + (off && u === 1 ? (e.deadT - 0.35) * 260 : 0), (e.kx >= 0 ? 1 : -1) * 1.5 * ease, 0, alpha);
     if (kind === 'bot' && u < 1) for (let i = 0; i < 4; i++) { const a = e.id + i * 1.7; box(c, x + Math.cos(a) * 60 * u - 5, y - 30 + Math.sin(a) * 34 * u - Math.sin(u * 3.14) * 26, 10, 8, 2, '#C3CAD1', INK, 2); }
@@ -428,10 +429,10 @@
       else if (e.bush) { if (!skip.props) stamp('bush', e.bush[0], e.bush[1], -150, -125, 300, 136, function (g) { A.bush(g, 0, 0); }); }
       else if (e.kid) {
         if (skip.props) continue;
-        const k = e.kid, z = 1.42 * S.a.s; put({ dir: Math.PI / 2, swing: 0 }, 'suit', S.color, k.x, k.y);
+        const k = e.kid, z = 1.42 * S.a.s; if (k.state === 'away') continue; put(k, 'suit', k.col || S.color, k.x, k.y, 0, 0, k.fade < 1 ? k.fade : undefined); if (k.fade < 0.6) continue;
         iconAt('kid' + k.i, k.x, k.y - 40 * z, 46 * z);
         const by = k.y - 78 * z + Math.sin(S.t * 5) * 6; c.beginPath(); c.moveTo(k.x - 14, by - 18); c.lineTo(k.x + 14, by - 18); c.lineTo(k.x, by); c.closePath(); c.fillStyle = '#E5383B'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
-      } else if (!skip.people) put(e, kindOf(e), S.color, e.x, e.y);
+      } else if (!skip.people) put(e, kindOf(e), e.col || S.color, e.x, e.y);
     }
   }
 
@@ -488,7 +489,7 @@
     if (!got) return stamp('pill' + need.join() + sz, x, y, -4, -4, need.length * sz + 24, sz + 18, function (g) { const keep = c; c = g; try { pillDraw(need, null, 0, 0, sz); } finally { c = keep; } });
     pillDraw(need, got, x, y, sz);
   }
-  function pillDraw(need, got, x, y, sz) { box(c, x, y, need.length * sz + 16, sz + 10, (sz + 10) / 2, INK, '#fff', 3); need.forEach(function (it, i) { const cx = x + 8 + (i + 0.5) * sz, cy = y + sz / 2 + 5; ell(c, cx, cy, sz * 0.42, sz * 0.42, !got || got[i] ? '#fff' : '#3A4356'); if (!got || got[i]) A.icon(c, it, cx, cy, sz * 0.72); }); }
+  function pillDraw(need, got, x, y, sz) { box(c, x, y, need.length * sz + 16, sz + 10, (sz + 10) / 2, INK, '#fff', 3); need.forEach(function (it, i) { const cx = x + 8 + (i + 0.5) * sz, cy = y + sz / 2 + 5; ell(c, cx, cy, sz * 0.42, sz * 0.42, !got || got[i] ? '#fff' : '#3A4356'); if (!got || got[i]) A.icon(c, it, cx, cy, sz * 0.72); if (sim && sim.a.id === 'sushi') { const bx = cx - sz * 0.34, by = cy - sz * 0.3, br = sz * 0.17; ell(c, bx, by, br, br, INK); text(c, String(i + 1), bx, by + br * 0.08, Math.round(br * 1.5), '#fff'); } }); }
 
   // The player bar along the bottom. Its circles, icons and text cost the TV about half its frame rate when drawn
   // every frame, so it is drawn into its own canvas and copied, and redrawn only when something on it changes.
@@ -549,7 +550,7 @@
     if (phase === 'intro') {
       box(c, 250, 170, 1100, 470, 40, '#fff', INK, 8); text(c, sim.a.name, 800, 262, 104, INK); text(c, sim.a.twist, 800, 352, 40, '#4A5262', 'center', BODY);
       if (sim.need) pill(sim.need, null, 800 - 4 * 70 - 8, 400, 140);
-      else { for (let i = 0; i < 7; i++) figure(sim.a.bare ? 'bot' : 'suit', sim.color, 500 + i * 100, 560, undefined, 1.7, Math.floor(phaseT * 6 + i) % 4, sim.hat); }
+      else { for (let i = 0; i < 7; i++) figure(sim.a.bare ? (sim.same ? 'bot' : 'tin') : 'suit', sim.same ? sim.color : G.SUITS[i % G.SUITS.length], 500 + i * 100, 560, undefined, 1.7, Math.floor(phaseT * 6 + i) % 4, sim.hat); }
       if (sim.battery) { box(c, 520, 600, 560, 62, 31, '#E5383B', INK, 5); text(c, 'Low batteries! The crowd will shrink', 800, 632, 28, '#fff'); }
     } else if (sim.ending >= 0 && sim.ending < 1.4) {
       const alive = sim.aliveHumans(), w = sim.how === 'exit' ? sim.winner : alive.length === 1 ? alive[0].slot : null;
@@ -615,7 +616,7 @@
       } else text(c, 'Join', x + 93, y + 76, 32, 'rgba(30,36,48,.45)');
     }
     const n = people().length + (set.bots ? 1 : 0), a = set.arena === 'random' ? 'Random arena' : G.BY_ID[set.arena].name;
-    box(c, 80, 600, 980, 92, 24, INK); text(c, 'First to ' + set.target + '   ·   ' + a + (set.expert ? '   ·   Expert' : ''), 570, 647, 40, '#fff');
+    box(c, 80, 600, 980, 92, 24, INK); text(c, 'First to ' + set.target + '   ·   ' + a + (set.expert ? '   ·   Expert' : '') + (set.same ? '   ·   One look' : ''), 570, 647, 40, '#fff');
     text(c, !online ? 'Connecting to the game server…' : n === 0 ? 'Waiting for players' : n === 1 ? 'Start to practise, or wait for a rival' : 'Press Start on any phone', 1335, 672, 30, INK, 'center', BODY);
     crowdRow(850, 15, phaseT);
   }

@@ -246,6 +246,8 @@
     [].forEach.call($('arenas').children, function (b) { b.setAttribute('aria-pressed', String(b.value === st.set.arena)); });
     if (!dirty) $('tv').textContent = st.set.target;
     $('exp').setAttribute('aria-pressed', String(st.set.expert)); $('exp').textContent = st.set.expert ? 'On' : 'Off';
+    $('same').setAttribute('aria-pressed', String(!!st.set.same)); $('same').textContent = st.set.same ? 'On' : 'Off';
+    $('sameh').textContent = st.set.same ? 'On: one colour for the whole crowd' : 'Off: costumes come in 6 colours';
     if (!botsDirty) botsN = st.set.bots || 0;
     const nb = botsN, hard = st.set.botLevel === 'hard';
     $('bn').textContent = nb; $('blrow').style.display = nb ? '' : 'none';
@@ -265,6 +267,7 @@
   function repeat(el, d) { let h = 0, r = 0; const end = function () { clearTimeout(h); clearInterval(r); }; el.onpointerdown = function () { end(); bump(d); h = setTimeout(function () { r = setInterval(function () { bump(d); }, 70); }, 400); }; el.onpointerup = el.onpointercancel = el.onpointerleave = end; el.onclick = function (e) { if (e.detail === 0) bump(d); }; }
   repeat($('tm'), -1); repeat($('tp'), 1);
   $('exp').onclick = function () { tell({ t: 'set', expert: !st.set.expert }); };
+  $('same').onclick = function () { tell({ t: 'set', same: !st.set.same }); };
   // Counted here, so quick taps add up before the TV answers.
   let botsN = 0, botsDirty = 0;
   function bots(d) {

@@ -105,7 +105,7 @@
   Bot.prototype.spots = function () {
     const S = this.S, a = S.a.id, out = [];
     if (a === 'market') S.needAt.forEach(function (i) { out.push(S.pois[i]); });
-    else if (a === 'school') S.kids.forEach(function (k) { out.push([k.x, k.y + 32]); });
+    else if (a === 'school') S.kids.forEach(function (k) { out.push(k.state === 'away' ? [-9999, -9999] : [k.x, k.y + 32 * S.a.s]); });
     else if (a === 'sushi') S.need.forEach(function (item) {
       let best = null, bd = 1e9;
       for (let j = 0; j < S.plates.length; j++) if (S.plates[j].item === item) { const p = S.plates[j], d = dist(p.x, p.y, 800, 500); if (!best || d < bd) { best = p; bd = d; } }
@@ -127,6 +127,7 @@
     let best = null, bd = 1e9;
     for (let k = 0; k < 4; k++) {
       if (got[k]) continue;
+      if (a === 'sushi' && k > got.indexOf(false)) break;   // dishes go in order
       let p;
       if (a === 'sushi') {
         // Wait beside the belt where the right dish is heading.
@@ -135,6 +136,7 @@
         if (!pl) continue;
         p = S.confine(pl.x, pl.y);
       } else p = this.spots()[k];
+      if (p[0] < -999) continue;   // that cool kid is out of the yard for now
       const d = dist(p[0], p[1], me.x, me.y);
       if (d < bd) { bd = d; best = p; }
     }

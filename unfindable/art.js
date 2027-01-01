@@ -19,8 +19,10 @@
   function character(c, kind, color, hat, dir8, frame, punch) {
     const a = dir8 * Math.PI / 4, fx = Math.cos(a), fy = Math.sin(a), up = fy < -0.3;
     const st = frame === 1 ? 1 : frame === 3 ? -1 : 0, bob = st ? -1.5 : 0;
+    // 'tin' is a robot painted in a costume colour; 'bot' is bare grey metal.
+    const tin = kind === 'tin'; if (tin) kind = 'bot';
     const skin = kind === 'suit' ? '#E8A87C' : kind === 'bot' ? '#59616E' : color;
-    const legs = kind === 'suit' ? '#2B3242' : skin, body = kind === 'bot' ? '#C3CAD1' : color;
+    const legs = kind === 'suit' ? '#2B3242' : skin, body = tin ? color : kind === 'bot' ? '#C3CAD1' : color;
     ell(c, 0, 0, 13, 4.5, 'rgba(0,0,0,.2)');
     line(c, [-5, -14, -5 + fx * st * 5, -3 - (st > 0 ? 3 : 0)], legs, 5.5);
     line(c, [5, -14, 5 - fx * st * 5, -3 - (st < 0 ? 3 : 0)], legs, 5.5);

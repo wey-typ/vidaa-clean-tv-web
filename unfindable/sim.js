@@ -6,6 +6,9 @@
   const WALK = 112, RUN = 215, REACH = 60, CONE = Math.cos(0.95);
   const SWING = 0.34, HIT_AT = 0.09, FREEZE = 1.3, COOLDOWN = 1.6, DISTRACT = 2.3;
 
+  // Costume colours. Unless the room picks one look for everyone, each robot and player gets one of these
+  // at random, so a player who has found themselves is not lost again the moment they look away.
+  const SUITS = ['#2C7F86', '#7A4FA3', '#C9772B', '#C4472F', '#3B6FB5', '#4C8B4A'];
   const COLORS = ['#E5383B', '#2F5FE0', '#2FA84F', '#F7B92B', '#8E44C9', '#F2761A', '#F56FB3', '#25B8D9', '#F4F4F4', '#8A5A3C'];
   // Colours that need dark text on top.
   const LIGHT = [false, false, false, true, false, false, true, true, true, false];
@@ -21,6 +24,7 @@
   for (let i = 0; i < 4; i++) marketShelves.push(rect(60 + i * 382, 40, 334, 90));
   for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) marketShelves.push(rect(130 + i * 370, 265 + r * 190, 210, 74));
 
+  const BELT_SPEED = 46;   // was 62; slower, as the dishes now come in order
   const BELT = [[205, 830], [205, 215], [870, 215], [870, 465], [1420, 465], [1420, 830]];
 
   const ARENAS = [
@@ -31,12 +35,12 @@
       exit: rect(1180, 690, 330, 90)
     },
     {
-      id: 'sushi', name: 'Sushi bar', twist: 'Collect 4 dishes, then leave', robots: 27, s: 1, distract: true,
+      id: 'sushi', name: 'Sushi bar', twist: 'Collect 4 dishes in order, then leave', robots: 27, s: 1, distract: true,
       bounds: rect(255, 265, 1115, 515), colors: ['#2C7F86', '#7A4FA3', '#C9772B'], belt: BELT,
       obst: [rect(820, 150, 780, 365)], exit: rect(690, 705, 220, 75)
     },
     {
-      id: 'school', name: 'Schoolyard', twist: 'Meet 4 cool kids, then leave', robots: 32, s: 0.9, distract: true,
+      id: 'school', name: 'Schoolyard', twist: 'Meet 4 cool kids, then leave. They come and go', robots: 32, s: 0.9, distract: true,
       bounds: rect(190, 125, 1220, 565), colors: ['#C4472F', '#3B6FB5', '#4C8B4A'],
       obst: [rect(240, 125, 210, 95), rect(560, 125, 460, 50), rect(520, 290, 28, 200), rect(1050, 290, 28, 200), rect(660, 560, 280, 26)],
       kidSpots: [[290, 330], [270, 600], [780, 290], [1200, 205], [1330, 420], [1180, 620], [470, 560], [800, 470]],
@@ -86,8 +90,10 @@
       pads: [[390, 265], [1210, 265], [390, 575], [1210, 575], [800, 660]]
     }
   ];
+  // The floor is 50% bigger than the 1600 x 810 drawings: people, their speed and reach shrink by a third instead.
+  const ZOOM = 1 / 1.5;
   const BY_ID = {};
-  ARENAS.forEach(function (a) { BY_ID[a.id] = a; });
+  ARENAS.forEach(function (a) { a.s *= ZOOM; BY_ID[a.id] = a; });
 
   // ---------- helpers ----------
   function shuffle(list, rnd) {
@@ -137,6 +143,7 @@
     this.batteryT = 30;
     this.color = a.colors[Math.floor(rnd() * a.colors.length)];
     this.hat = Math.floor(rnd() * 4);
+    this.same = !!opts.same;
     this.pois = [];
     const self = this;
     this.slots.forEach(function (p) {
@@ -178,8 +185,9 @@
         const q = this.confine(x, y); x = q[0]; y = q[1];
       }
       if (slot >= 0) humansAt.push([x, y]);
+      const col = this.same ? this.color : SUITS[Math.floor(rnd() * SUITS.length)];
       this.ents.push({
-        id: i, slot: slot, x: x, y: y, dir: rnd() * Math.PI * 2, moving: false, running: false, walked: rnd() * 50,
+        id: i, slot: slot, col: col, x: x, y: y, dir: rnd() * Math.PI * 2, moving: false, running: false, walked: rnd() * 50,
         dead: false, deadT: 0, kx: 0, ky: 0, how: '', swing: 0, hit: true, sx: 0, sy: 0, freeze: 0, cool: 0,
         blocked: false, off: false, onPad: false,
         // Robots start with a pause of up to 3 seconds, so a player who has not moved yet looks normal.
@@ -513,14 +521,16 @@
       update: function (S, dt) {
         for (let i = 0; i < S.plates.length; i++) {
           const p = S.plates[i];
-          p.d = (p.d + 62 * dt) % S.beltLen;
+          p.d = (p.d + BELT_SPEED * dt) % S.beltLen;
           const q = pointOnPath(BELT, p.d); p.x = q[0]; p.y = q[1];
         }
       },
       after: function (S) {
         const hs = S.aliveHumans();
-        for (let i = 0; i < hs.length; i++) for (let k = 0; k < 4; k++) {
-          if (S.got[hs[i].slot][k]) continue;
+        // Dishes count only in the order shown: the next one is the first not yet taken.
+        for (let i = 0; i < hs.length; i++) {
+          const k = S.got[hs[i].slot].indexOf(false);
+          if (k < 0) continue;
           for (let j = 0; j < S.plates.length; j++) {
             if (S.plates[j].item === S.need[k] && dist(S.plates[j].x, S.plates[j].y, hs[i].x, hs[i].y) < 84) { S.collect(hs[i].slot, k); break; }
           }
@@ -529,16 +539,70 @@
       }
     },
     school: {
+      // The four cool kids come and go: each walks in through the school door or a fence gap, strolls
+      // about slower than the crowd for a while, then walks out again. Meet a kid only while they are in.
       init: function (S) {
-        // One kid from each side of the yard, so everyone has to cross it.
         const sp = S.a.kidSpots, r = S.rnd;
-        const pick = [sp[r() < 0.5 ? 0 : 1], sp[r() < 0.5 ? 2 : 7], sp[r() < 0.5 ? 3 : 4], sp[r() < 0.5 ? 5 : 6]];
         S.need = ['kid0', 'kid1', 'kid2', 'kid3'];
-        S.kids = shuffle(pick, r).map(function (p, i) { S.obst.push({ ex: p[0], ey: p[1], rx: 6, ry: 5 }); S.pois.push([p[0], p[1] + 32]); return { x: p[0], y: p[1], i: i }; });
+        S.gates = [[790, 190], [215, 410], [1385, 410]];
+        S.kids = shuffle(range(4), r).map(function (slotK, n) {
+          const p = sp[Math.floor(r() * sp.length)], ob = { ex: -9999, ey: -9999, rx: 6, ry: 5 };
+          S.obst.push(ob);
+          const k = { i: slotK, col: S.same ? S.color : SUITS[Math.floor(r() * SUITS.length)], x: p[0], y: p[1], dir: Math.PI / 2, moving: false, walked: 0, swing: 0, ob: ob,
+            state: 'away', fade: 0, t: 0, tx: p[0], ty: p[1], pause: 0 };
+          // Two are in the yard at the start, the other two turn up a few seconds in.
+          if (n < 2) { k.state = 'in'; k.fade = 1; k.t = 14 + r() * 8; k.pause = r() * 2; }
+          else k.t = n === 2 ? 3 + r() * 3 : 9 + r() * 4;
+          return k;
+        }).sort(function (a, b) { return a.i - b.i; });
+        sp.forEach(function (p) { S.pois.push([p[0], p[1] + 32]); });
         S.pois.push([800, 645], [430, 420], [980, 420]);
       },
+      update: function (S, dt) {
+        const r = S.rnd, v = WALK * S.a.s * 0.5, sp = S.a.kidSpots;
+        for (let n = 0; n < S.kids.length; n++) {
+          const k = S.kids[n];
+          k.moving = false;
+          if (k.state === 'away') {
+            k.t -= dt; k.ob.ex = k.ob.ey = -9999;
+            if (k.t > 0 || S.ending >= 0) continue;
+            const g = S.gates[Math.floor(r() * S.gates.length)];
+            k.x = g[0]; k.y = g[1]; k.state = 'in'; k.fade = 0; k.t = 14 + r() * 8; k.pause = 0;
+            const q = sp[Math.floor(r() * sp.length)]; k.tx = q[0]; k.ty = q[1];
+            S.emit('kid', { i: k.i, on: true });
+          }
+          if (k.state === 'in') {
+            k.fade = Math.min(1, k.fade + dt * 2); k.t -= dt;
+            if (k.t <= 0) {
+              let best = S.gates[0];
+              S.gates.forEach(function (g) { if (dist(g[0], g[1], k.x, k.y) < dist(best[0], best[1], k.x, k.y)) best = g; });
+              k.state = 'leave'; k.tx = best[0]; k.ty = best[1]; k.pause = 0;
+            }
+          }
+          const d = dist(k.tx, k.ty, k.x, k.y);
+          if (k.state === 'leave' && d < 6) {
+            k.fade -= dt * 2;
+            if (k.fade <= 0) { k.state = 'away'; k.fade = 0; k.t = 6 + r() * 6; S.emit('kid', { i: k.i, on: false }); }
+          } else if (k.pause > 0) k.pause -= dt;
+          else if (d < 6) {
+            // Reached a spot: hang about, then stroll to another, a little off the marked spots.
+            k.pause = 1.5 + r() * 3;
+            const q = sp[Math.floor(r() * sp.length)]; k.tx = q[0] + (r() - 0.5) * 120; k.ty = q[1] + (r() - 0.5) * 70;
+          } else {
+            const step = Math.min(d, v * dt);
+            let nx = k.x + (k.tx - k.x) / d * step, ny = k.y + (k.ty - k.y) / d * step;
+            // Walls and furniture stop a kid like anyone else, but a kid on the way out may walk through the gate.
+            k.ob.ex = k.ob.ey = -9999;
+            if (k.state !== 'leave' || d > 60) { const c = S.confine(nx, ny); nx = c[0]; ny = c[1]; }
+            if (dist(nx, ny, k.x, k.y) < step * 0.2) k.pause = 0.5, k.tx = k.x + (r() - 0.5) * 200, k.ty = k.y + (r() - 0.5) * 120;
+            k.dir = Math.atan2(ny - k.y, nx - k.x); k.walked += dist(nx, ny, k.x, k.y) / S.a.s;
+            k.moving = true; k.x = nx; k.y = ny;
+          }
+          k.ob.ex = k.x; k.ob.ey = k.y;
+        }
+      },
       after: function (S, dt) {
-        S.collectNear(dt, function (e, k) { return dist(S.kids[k].x, S.kids[k].y, e.x, e.y) < 50; });
+        S.collectNear(dt, function (e, k) { const kid = S.kids[k]; return kid.state !== 'away' && kid.fade > 0.5 && dist(kid.x, kid.y, e.x, e.y) < 50; });
       }
     },
     gym: {
@@ -704,6 +768,6 @@
     return false;
   };
 
-  const api = { Sim: Sim, ARENAS: ARENAS, BY_ID: BY_ID, W: W, H: H, COLORS: COLORS, COLOR_NAMES: COLOR_NAMES, LIGHT: LIGHT, SWING: SWING, DISTRACT: DISTRACT };
+  const api = { Sim: Sim, ARENAS: ARENAS, BY_ID: BY_ID, W: W, H: H, COLORS: COLORS, SUITS: SUITS, COLOR_NAMES: COLOR_NAMES, LIGHT: LIGHT, SWING: SWING, DISTRACT: DISTRACT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Game = api;
 })(this);
