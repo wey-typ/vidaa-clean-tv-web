@@ -1,18 +1,14 @@
 export const TILES = [
   { id: "airplay", label: "AirPlay" },
   { id: "browser", label: "Browser" },
-  { id: "five", label: "Five Alight" },
-  { id: "unfindable", label: "Unfindable" },
-  { id: "deepsea", label: "Deep Sea Crew" },
+  { id: "games", label: "Games" },
   { id: "little", label: "Little World" },
 ];
 
-export const FIVE_URL = "https://wey-typ.github.io/vidaa-clean-tv-web/five/tv.html";
 // Our games open from PKJ only; they have no tiles of their own on the TV's home.
 export const GAME_URLS = {
-  five: FIVE_URL,
-  unfindable: "https://wey-typ.github.io/vidaa-clean-tv-web/unfindable/",
-  deepsea: "https://wey-typ.github.io/dsc-p2p/p2p/?tv=1",
+  // Five Alight, Unfindable and Deep Sea Crew: phones join once and pick (games/catalog.js).
+  games: "https://wey-typ.github.io/vidaa-clean-tv-web/games/tv.html",
   little: "https://wey-typ.github.io/vidaa-clean-tv-web/little/tv.html",
 };
 
