@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Games trial</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#1E2430}iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+#keys{position:absolute;left:24px;top:24px;padding:12px 22px;border-radius:14px;background:#1E2430;color:#fff;font:600 30px sans-serif;display:none}</style></head><body>
+<script>
+// Trial only: does a game inside a frame run as fast as on its own, and does it get the remote's keys? Not linked from PKJ.
+const room = (new URLSearchParams(location.search).get("room") || "").replace(/[^A-HJ-NP-Z]/g, "").slice(0, 4);
+const box = document.createElement("div"); box.id = "keys";
+const NAMES = { 37: "Left", 38: "Up", 39: "Right", 40: "Down", 13: "OK", 8: "Back", 27: "Back", 461: "Back", 10009: "Back" };
+let timer = 0;
+const heard = (where) => (e) => {
+  const name = NAMES[e.keyCode];
+  if (name === "Back") e.preventDefault(); // stay here, so we can see that Back arrived
+  box.textContent = (name || "Key " + e.keyCode) + " reached the " + where;
+  box.style.display = "block"; clearTimeout(timer); timer = setTimeout(() => (box.style.display = "none"), 4000);
+};
+addEventListener("keydown", heard("outer page"));
+const f = document.createElement("iframe");
+f.allow = "autoplay; fullscreen";
+f.src = "../unfindable/?test&tv" + (room.length === 4 ? "&room=" + room : "");
+f.onload = () => { f.contentWindow.addEventListener("keydown", heard("game")); f.focus(); f.contentWindow.focus(); };
+document.body.append(f, box);
+</script></body></html>
