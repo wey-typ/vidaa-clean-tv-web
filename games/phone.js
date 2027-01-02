@@ -2,8 +2,8 @@
 import { connect, randomId } from "../five/net.js?v=20270102";
 import { GAMES, gameById } from "./catalog.js?v=20270102e";
 import { createPort } from "./bridge.js?v=20270102e";
-import { createPad } from "./pad.js?v=20270102f";
-import { createUpdater } from "./update.js?v=20270102f";
+import { createPad } from "./pad.js?v=20270102g";
+import { createUpdater } from "./update.js?v=20270102g";
 
 const VERSION = new URL(import.meta.url).searchParams.get("v") || ""; // the tag in p.html; version.json must say the same
 const $ = (id) => document.getElementById(id);

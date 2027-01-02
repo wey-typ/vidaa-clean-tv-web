@@ -266,7 +266,7 @@
   }
 
   [{ id: 'random', name: 'Surprise me', twist: 'A random arena every round' }].concat(G.ARENAS).forEach(function (a) {
-    const b = document.createElement('button'), s = document.createElement('small'); b.value = a.id; b.textContent = a.name; s.textContent = a.twist; b.appendChild(s);
+    const b = document.createElement('button'), s = document.createElement('small'); const im = new Image(), nm = document.createElement('span'); im.alt = ''; im.src = 'art/t-' + a.id + '.webp?v=1'; nm.textContent = a.name; b.value = a.id; s.textContent = a.twist; b.appendChild(im); b.appendChild(nm); b.appendChild(s);
     b.onclick = function () { tell({ t: 'set', arena: a.id }); }; $('arenas').appendChild(b);
   });
   let dirty = 0;

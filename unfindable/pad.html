@@ -1,17 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Unfindable controller</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1E2430">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#452A13">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%23F7B92B%27/%3E%3Ccircle cx=%2711%27 cy=%2716%27 r=%276%27 fill=%27%23fff%27 stroke=%27%231E2430%27/%3E%3Ccircle cx=%2721%27 cy=%2716%27 r=%276%27 fill=%27%23fff%27 stroke=%27%231E2430%27/%3E%3C/svg%3E">
 <style>
-@font-face{font-family:"Lilita One";src:url(vendor/lilita.woff2) format("woff2")}
-@font-face{font-family:"Atkinson Hyperlegible";src:url(vendor/hyper.woff2) format("woff2")}
-@font-face{font-family:"Atkinson Hyperlegible";src:url(vendor/hyperb.woff2) format("woff2");font-weight:700}
+@font-face{font-family:Fredoka;src:url(../games/fredoka.woff2) format("woff2");font-weight:300 700}
 :root{--ink:#1E2430;--soft:#4A5262;--bg:#E4E8E9;--me:#F7B92B}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--ink);font:18px/1.35 "Atkinson Hyperlegible",Verdana,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--ink);font:18px/1.35 Fredoka,Verdana,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 body{position:fixed;top:0;left:0;right:0;bottom:0}
-h1,h2,button,.big{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400}
+h1,h2,button,.big{font-family:Fredoka,"Arial Rounded MT Bold",sans-serif;font-weight:600}
 button{font-size:20px;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;min-height:48px;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:4px solid #2F5FE0;outline-offset:2px}
 button:active{transform:translateY(2px)}
@@ -20,7 +18,7 @@ button:active{transform:translateY(2px)}
 #join,#wait{background:var(--me);text-align:center}
 #join.on,#wait.on{display:flex;flex-direction:column;align-items:center;justify-content:center}
 #join h1{font-size:52px;line-height:1;margin:0 0 6px}#join p{margin:0 0 16px}
-#name,#code{font:700 24px "Atkinson Hyperlegible",sans-serif;text-align:center;width:min(320px,90%);padding:12px;border:3px solid var(--ink);border-radius:14px;margin-bottom:12px;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+#name,#code{font:700 24px Fredoka,sans-serif;text-align:center;width:min(320px,90%);padding:12px;border:3px solid var(--ink);border-radius:14px;margin-bottom:12px;-webkit-user-select:text;user-select:text;touch-action:manipulation}
 #code{letter-spacing:4px;text-transform:uppercase}#err{color:#8E1015;font-weight:700;margin:0 0 8px!important}#err:empty{display:none}
 #go{background:var(--ink);color:#fff;font-size:30px;width:min(320px,90%);padding:14px}
 #wait h2{font-size:34px;margin:0 0 8px}#wait p{margin:0;max-width:34ch}
@@ -31,7 +29,7 @@ button:active{transform:translateY(2px)}
 #res{display:flex;flex-wrap:wrap;margin:0 -4px 8px}#res div{flex:1 1 40%;margin:4px;background:#fff;border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;border-left:10px solid}
 h2{font-size:24px;margin:14px 0 8px}
 #arenas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-gap:8px}
-#arenas button{text-align:left;font-size:19px;line-height:1.1;touch-action:pan-y}#arenas small{display:block;font:15px/1.25 "Atkinson Hyperlegible",sans-serif;color:var(--soft);margin-top:4px}
+#arenas button{text-align:left;font-size:19px;line-height:1.1;touch-action:pan-y}#arenas small{display:block;font:15px/1.25 Fredoka,sans-serif;color:var(--soft);margin-top:4px}
 #arenas button[aria-pressed=true]{background:var(--ink);color:#fff}#arenas button[aria-pressed=true] small{color:#D5DAE2}
 .row{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}.row small{display:block;color:var(--soft)}
 .row button{min-width:54px;touch-action:manipulation}.row>span:last-child,.row>button{white-space:nowrap;flex-shrink:0;margin-left:8px}#tv,#bn{font-size:30px;display:inline-block;width:56px;text-align:center}#blv[aria-pressed=true]{background:#E5383B;color:#fff}
@@ -57,7 +55,7 @@ h2{font-size:24px;margin:14px 0 8px}
 #nub i::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#000;transform:translate(var(--ex,0),var(--ey,0))}
 /* Buttons: round, outlined like the TV art, with a lip that presses down. */
 .k{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:50%;
-  font-family:"Lilita One",sans-serif;font-size:var(--fs,24px);line-height:1;border:4px solid var(--ink);
+  font-family:Fredoka,sans-serif;font-weight:600;font-size:var(--fs,24px);line-height:1;border:4px solid var(--ink);
   box-shadow:0 0 0 3px rgba(255,255,255,.18),0 9px 0 rgba(0,0,0,.45);transition:transform 60ms,box-shadow 60ms;touch-action:none}
 .k.on{transform:translateY(7px);box-shadow:0 0 0 3px rgba(255,255,255,.3),0 2px 0 rgba(0,0,0,.45)}
 #punch{background:#E5383B;color:#fff;--fs:34px}
@@ -87,6 +85,37 @@ body #ytmp-btn{right:auto;left:50%;margin-left:-20px}body.arranging #ytmp-btn{di
 #pad.editing #home{pointer-events:auto;opacity:1;background:rgba(255,255,255,.06)}
 #pad.editing .k.sel,#pad.editing #home.sel{outline:4px solid #fff}
 #pad.editing #look{display:flex}
+/* Toy-diorama look: painted wooden pieces with a lip, warm light, no outlines. */
+:root{--ink:#3A2A16;--soft:#7A5F40;--bg:#F3DFB6;--cream:#FFFAEF;--wood:#5A3A20}
+html,body{background:#452A13}
+button{border:0;background:var(--cream);border-radius:18px;box-shadow:0 5px 0 #CDB07C,0 8px 10px rgba(60,30,10,.18);margin-bottom:5px}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #CDB07C}
+#join,#wait{background:#EBCF97 url(art/lobby.webp?v=1) center/cover}
+#join h1,#join p,#wait h2,#wait p{text-shadow:0 0 10px #F6E3BC,0 0 10px #F6E3BC,0 0 4px #F6E3BC}#join p,#wait p{font-weight:500}
+#name,#code{border:0;border-radius:18px;background:var(--cream);box-shadow:inset 0 3px 0 rgba(90,58,32,.2);color:var(--ink);font-weight:600}
+#go,#start{background:#3F9A4C;color:#fff;box-shadow:0 6px 0 #26662F,0 9px 12px rgba(60,30,10,.25)}#go:active,#start:active{box-shadow:0 2px 0 #26662F}
+.you{border-radius:22px;box-shadow:0 5px 0 rgba(58,42,22,.35);font-weight:600}
+#res div,.row{background:var(--cream);border-radius:18px;box-shadow:0 4px 0 #D9BF8D;font-weight:500}.row small{font-weight:400}
+#arenas{grid-gap:14px 12px}
+#arenas button{display:flex;flex-direction:column;padding:0 0 10px;overflow:hidden;margin:0;font-weight:600}
+#arenas button img{width:100%;aspect-ratio:320/162;object-fit:cover;display:block;margin-bottom:8px;pointer-events:none}
+#arenas button>span,#arenas button>small{padding:0 12px}#arenas small{font:400 15px/1.25 Fredoka,sans-serif}
+#arenas button[aria-pressed=true]{background:#FFD27A;color:var(--ink);box-shadow:0 5px 0 #B5822A,0 0 0 4px #E9A93A}#arenas button[aria-pressed=true] small{color:#6B4B1C}
+#blv[aria-pressed=true]{background:#D9483A;box-shadow:0 5px 0 #8E2A20}#exp[aria-pressed=true],#same[aria-pressed=true]{background:#3F9A4C;box-shadow:0 5px 0 #26662F}
+.bar{background:var(--bg);border-top:0;box-shadow:0 -4px 14px rgba(60,30,10,.18)}
+.quiet{background:none;box-shadow:none;font-weight:500}
+#pad{background:#4A2E17 linear-gradient(160deg,#5F3D21,#3E2611)}
+#ring{border-color:rgba(255,241,214,.5);background:rgba(20,10,4,.28);box-shadow:inset 0 6px 14px rgba(0,0,0,.35)}#home{border-color:rgba(255,241,214,.28)}#home span{color:rgba(255,241,214,.6)}
+#nub{border:0;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.45),transparent 42%),radial-gradient(circle at 40% 36%,transparent 52%,rgba(40,20,8,.42)),var(--me);box-shadow:0 8px 12px rgba(0,0,0,.4)}
+#nub i{border:0;background:#FFFDF6}#nub i::after{background:#221A14;width:11px;height:11px;margin:-5.5px 0 0 -5.5px}
+.k{border:0;--d:#8E2A20;box-shadow:inset 0 5px 8px rgba(255,255,255,.28),0 10px 0 var(--d),0 16px 14px rgba(0,0,0,.35)}
+.k.on{transform:translateY(8px);box-shadow:inset 0 5px 8px rgba(255,255,255,.2),0 2px 0 var(--d)}
+#punch{background:#DD4A3A}#run{background:#FBF1DC;--d:#BFA06A}#look{background:#FFC44D;--d:#A97C0C}
+#run svg path{stroke:#3A2A16}#eyes b i{border:0}
+#tag{font-weight:600}#opt{background:#FBF1DC;color:var(--ink);border:0;box-shadow:0 4px 0 #BFA06A;font-weight:600}
+@media (orientation:landscape){#opt{right:auto;left:calc(max(12px,env(safe-area-inset-left)) + 180px)}}
+#msg{background:rgba(62,38,17,.95)}#sheet{background:rgba(40,22,8,.78)}#sheet button{margin:8px 0}
+#edit{background:rgba(62,38,17,.9);border-bottom:0}#edit #edone{background:#3F9A4C;box-shadow:0 5px 0 #26662F}
 body.guest #arenas,body.guest #menu h2,body.guest #menu .row,body.guest #menu .bar,body.guest #newm,body.guest #stop,body:not(.guest) #hostline{display:none!important}#hostline{text-align:center;font-size:20px;font-weight:700;margin:22px 0}
 </style></head><body>
 <div id="join" class="s on"><h1>Unfindable</h1><p>Your phone is the controller. Keep your eyes on the TV.</p>
@@ -117,4 +146,4 @@ body.guest #arenas,body.guest #menu h2,body.guest #menu .row,body.guest #menu .b
   <div id="edit"><span id="ehint">Drag the buttons and the stick to where your thumbs rest. Tap one to change its size.</span>
     <div><button id="esm">Smaller</button><button id="ebg">Bigger</button><button id="erst">Reset</button><button id="edone">Done</button></div></div>
 </div>
-<script src="vendor/nosleep.js"></script><script src="sim.js?v=2"></script><script src="relay.js?v=4"></script><script src="pad.js?v=11"></script></body></html>
+<script src="vendor/nosleep.js"></script><script src="sim.js?v=4"></script><script src="relay.js?v=4"></script><script src="pad.js?v=12"></script></body></html>

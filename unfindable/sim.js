@@ -8,7 +8,7 @@
 
   // Costume colours. Unless the room picks one look for everyone, each robot and player gets one of these
   // at random, so a player who has found themselves is not lost again the moment they look away.
-  const SUITS = ['#2C7F86', '#7A4FA3', '#C9772B', '#C4472F', '#3B6FB5', '#4C8B4A'];
+  const SUITS = ['#2F8F96', '#8A5BB5', '#EE7F22', '#D2423A', '#2F74BE', '#5F9A32'];
   const COLORS = ['#E5383B', '#2F5FE0', '#2FA84F', '#F7B92B', '#8E44C9', '#F2761A', '#F56FB3', '#25B8D9', '#F4F4F4', '#8A5A3C'];
   // Colours that need dark text on top.
   const LIGHT = [false, false, false, true, false, false, true, true, true, false];
@@ -513,15 +513,24 @@
         S.need = shuffle(DISHES.slice(), S.rnd).slice(0, 4);
         S.beltLen = pathLength(BELT);
         S.plates = [];
-        const n = 16, order = shuffle(DISHES.slice(), S.rnd).concat(shuffle(DISHES.slice(), S.rnd));
-        for (let i = 0; i < n; i++) S.plates.push({ d: i * S.beltLen / n, item: order[i], x: 0, y: 0 });
+        // The kitchen sends out all eight dishes in a random order, then all eight in a new one: never the same lap twice,
+        // and every dish is always somewhere on the belt. The same dish never comes twice in a row.
+        let bag = [], last = null;
+        S.nextDish = function () {
+          if (!bag.length) { bag = shuffle(DISHES.slice(), S.rnd); if (bag[bag.length - 1] === last) bag.unshift(bag.pop()); }
+          return last = bag.pop();
+        };
+        const n = 16;
+        // The plate furthest along came out first.
+        for (let i = n - 1; i >= 0; i--) S.plates[i] = { d: i * S.beltLen / n, item: S.nextDish(), x: 0, y: 0 };
         this.update(S, 0);
         S.pois.push([290, 400], [290, 600], [430, 290], [620, 290], [770, 310], [790, 470], [980, 545], [1180, 545], [1340, 640], [800, 730]);
       },
       update: function (S, dt) {
         for (let i = 0; i < S.plates.length; i++) {
           const p = S.plates[i];
-          p.d = (p.d + BELT_SPEED * dt) % S.beltLen;
+          p.d += BELT_SPEED * dt;
+          if (p.d >= S.beltLen) { p.d -= S.beltLen; p.item = S.nextDish(); } // both ends of the belt are below the picture
           const q = pointOnPath(BELT, p.d); p.x = q[0]; p.y = q[1];
         }
       },
